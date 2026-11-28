@@ -1,0 +1,4 @@
+before await
+E: tests/new/async_error.axi:3
+    3 |     raise("E", "bad")
+            ^ bad

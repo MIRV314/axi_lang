@@ -1,0 +1,160 @@
+name: Auto release
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish (for example 0.0.2); empty means today'
+        required: false
+        default: ''
+      dry_run:
+        description: 'Build assets but do not create tag or Release'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: axi-auto-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick due version
+        id: pick
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          today=$(date -u +%F)
+          if [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            version=$(jq -r --arg d "$today" \
+              '.[] | select(.date == $d and (.manual // false) != true) | .version' \
+              .github/release-schedule.json | head -n 1)
+          fi
+          if [ -z "$version" ]; then
+            echo "No release due on $today — nothing to do."
+            echo "version=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ref=$(jq -r --arg v "$version" \
+            '.[] | select(.version == $v) | .ref' .github/release-schedule.json | head -n 1)
+          if [ -z "$ref" ]; then
+            echo "No snapshot tag for v$version in release-schedule.json" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - name: Install LuaJIT
+        if: steps.pick.outputs.version != ''
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit
+
+      - name: Build and publish
+        if: steps.pick.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.pick.outputs.version }}
+          REF: ${{ steps.pick.outputs.ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -eu
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists — skipping."
+            exit 0
+          fi
+
+          git fetch origin 'refs/tags/*:refs/tags/*'
+          git checkout -f "$REF"
+          git clean -fdxq
+          test -f RELEASE_NOTES.ru.md || {
+            echo "RELEASE_NOTES.ru.md is missing in $REF" >&2
+            exit 1
+          }
+
+          assets="$RUNNER_TEMP/axi-assets"
+          mkdir -p "$assets"
+          git archive --format=tar.gz --prefix="axi-v$VERSION/" "$REF" \
+            -o "$assets/axi-v$VERSION-source.tar.gz"
+
+          # Бинарники, менеджер пакетов, установщики и расширение редактора
+          # лежат прямо в снимке; в ранних версиях их ещё нет в dist/.
+          for f in axi kpm axiom install.sh install-auto.sh; do
+            if [ -f "$f" ] && [ ! -e "$assets/$f" ]; then
+              cp "$f" "$assets/$f"
+            fi
+          done
+          if [ -d editors/vscode ]; then
+            python3 - "$assets/axi-vscode.zip" <<'PY'
+          import pathlib, sys, zipfile
+          src = pathlib.Path('editors/vscode')
+          with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(src.rglob('*')):
+                  if not p.is_file():
+                      continue
+                  info = zipfile.ZipInfo(p.relative_to(src).as_posix(),
+                                         date_time=(1980, 1, 1, 0, 0, 0))
+                  info.compress_type = zipfile.ZIP_DEFLATED
+                  info.external_attr = 0o644 << 16
+                  z.writestr(info, p.read_bytes())
+          PY
+          fi
+
+          if grep -q '^dist:' Makefile 2>/dev/null; then
+            make dist >/dev/null
+          fi
+          if [ -d dist ]; then
+            cp -a dist/. "$assets/"
+          fi
+
+          (cd "$assets" && sha256sum $(ls -1 | grep -v '^SHA256SUMS$') > SHA256SUMS)
+          (cd "$assets" && sha256sum -c SHA256SUMS)
+
+          echo "Prepared release $tag with assets:"
+          ls -1 "$assets"
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: tag and Release were NOT created."
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -f -a "$tag" -m "AXI $tag" "$REF^{}"
+          git push -f origin "$tag"
+          gh release create "$tag" \
+            --title "AXI $tag" \
+            --notes-file RELEASE_NOTES.ru.md \
+            "$assets"/*
+
+          # main получает md-файлы именно опубликованного снимка.
+          md_list="$RUNNER_TEMP/md-files-$VERSION.txt"
+          md_tar="$RUNNER_TEMP/md-files-$VERSION.tar"
+          git ls-tree -r --name-only "$REF" | grep '\.md$' > "$md_list" || true
+          tar -cf "$md_tar" -T "$md_list"
+
+          git checkout -f -B main origin/main
+          find . -path ./.git -prune -o -path ./chat -prune -o -name '*.md' -type f -delete
+          tar -xf "$md_tar" -C .
+          if ! git diff --quiet; then
+            git add -A
+            git commit -q -m "docs: AXI v$VERSION"
+            git push origin main
+          fi

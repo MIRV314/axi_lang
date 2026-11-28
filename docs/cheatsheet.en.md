@@ -1,0 +1,5 @@
+# Cheatsheet
+
+```axi
+show(privet)
+```

@@ -1,0 +1,3 @@
+CONST_ERROR: tests/new/err_model_init_const.axi:5
+    5 | Box x = init(a: 1, MAX: 20)
+                           ^ expected init argument for a mutable field, found read-only 'MAX'
