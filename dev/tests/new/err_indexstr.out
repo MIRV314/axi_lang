@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/new/err_indexstr.axi:2
-    2 | s[0] = "x"
-         ^ expected mutable index target, found str is immutable

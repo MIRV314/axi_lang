@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/stress/literal_bad.axi:1
-    1 | flint n = "x"
-                  ^ expected declaration of 'n': type flint, found str

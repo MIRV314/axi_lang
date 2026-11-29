@@ -1,5 +1,0 @@
-# Cheatsheet
-
-```axi
-show(privet)
-```

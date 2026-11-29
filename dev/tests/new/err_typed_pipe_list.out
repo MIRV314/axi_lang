@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_typed_pipe_list.axi:1
-    1 | list[str|flint] xs = []
-                ^ expected ']', found op 1:9 |

@@ -1,3 +1,0 @@
-NAME_ERROR: tests/new/err_error_decl.axi:1
-    1 | str error = "x"
-            ^ expected free name, found reserved 'error'

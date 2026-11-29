@@ -1,4 +1,0 @@
-finally still ran
-ASSERT_ERROR: tests/new/try_finally_uncaught.axi:2
-    2 |     assert(FALSE, "uncaught")
-            ^ uncaught

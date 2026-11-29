@@ -1,3 +1,0 @@
-inner finally
-outer caught ASSERT_ERROR
-outer finally

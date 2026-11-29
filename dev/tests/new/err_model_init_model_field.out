@@ -1,3 +1,0 @@
-CONST_ERROR: tests/new/err_model_init_model_field.axi:5
-    5 | Box x = init(a: 1, kind: "cube")
-                           ^ expected init argument for a mutable field, found read-only 'kind'

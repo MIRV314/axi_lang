@@ -1,3 +1,0 @@
-CONST_ERROR: tests/new/err_const_top_func.axi:3
-    3 |     MAX = 20
-            ^ expected variable, found constant 'MAX'

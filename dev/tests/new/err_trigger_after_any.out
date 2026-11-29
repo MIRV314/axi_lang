@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_trigger_after_any.axi:5
-    5 | trigger VALUE_ERROR:
-                ^ expected trigger after ANY_ERROR, found 'VALUE_ERROR'

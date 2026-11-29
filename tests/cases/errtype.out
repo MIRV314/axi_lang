@@ -1,0 +1,4 @@
+1
+TYPE_MISMATCH_ERROR: tests/cases/errtype.axi:3
+    3 | flint n = xs[1] + 1
+                        ^ expected flint, found str

@@ -1,3 +1,0 @@
-FILE_ERROR: tests/new/import_err_lib.axi:1
-    1 | import_lib "std/nope"
-        ^ expected module file, found ./stdlib/nope.axi

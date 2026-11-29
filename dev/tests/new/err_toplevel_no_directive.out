@@ -1,6 +1,0 @@
-TOPLEVEL_ERROR: tests/new/err_toplevel_no_directive.axi:2
-    2 | x = 2
-        ^ expected assignment inside a nested block, found assignment to top-level variable 'x'
-TOPLEVEL_ERROR: tests/new/err_toplevel_no_directive.axi:3
-    3 | x += 3
-        ^ expected assignment inside a nested block, found assignment to top-level variable 'x'

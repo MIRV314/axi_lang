@@ -1,3 +1,0 @@
-NAME_ERROR: tests/new/err_typed_froz_write.axi:2
-    2 | xs.add(2)
-           ^ expected froz method, found unknown method 'add'

@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_try_no_finally.axi:5
-    5 | 
-        ^ expected 'finally:', found eof 5:1

@@ -1,3 +1,0 @@
-REDECLARE_ERROR: tests/new/err_model_local_shadow.axi:5
-    5 |         flint a = 1
-                      ^ expected local name, found model member 'a'

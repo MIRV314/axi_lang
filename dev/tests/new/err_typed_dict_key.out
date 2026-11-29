@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/new/err_typed_dict_key.axi:1
-    1 | dict[bool, str] d = {}
-        ^ expected str or flint dict key, found bool

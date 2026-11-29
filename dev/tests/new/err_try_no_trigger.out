@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_try_no_trigger.axi:1
-    1 | try:
-        ^ expected trigger after try, found finally

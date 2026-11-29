@@ -1,3 +1,0 @@
-REDECLARE_ERROR: tests/new/err_shadow.axi:2
-    2 | func f(flint total):
-                     ^ expected parameter name, found global 'total' is already declared

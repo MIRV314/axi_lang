@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/new/err_truthy_str.axi:2
-    2 | if s:
-           ^ expected bool condition (TRUE, FALSE or NONE), found str

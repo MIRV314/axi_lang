@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/new/err_truthy_list.axi:2
-    2 | if xs:
-           ^ expected bool condition (TRUE, FALSE or NONE), found list

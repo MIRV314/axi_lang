@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/import_err_nested.axi:2
-    2 |     import_lib "std/math"
-            ^ expected import at top level, found nested import

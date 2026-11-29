@@ -1,3 +1,0 @@
-CONST_ERROR: tests/new/err_error_assign.axi:4
-    4 |     error = "changed"
-            ^ expected variable, found handler variable 'error' is read-only

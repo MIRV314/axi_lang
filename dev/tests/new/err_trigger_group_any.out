@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_trigger_group_any.axi:3
-    3 | trigger VALUE_ERROR, ANY_ERROR:
-                             ^ expected ANY_ERROR in a group of triggers, found ANY_ERROR

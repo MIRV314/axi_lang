@@ -1,3 +1,0 @@
-TYPE_ERROR: tests/new/err_truthy_flint.axi:2
-    2 | if n:
-           ^ expected bool condition (TRUE, FALSE or NONE), found flint

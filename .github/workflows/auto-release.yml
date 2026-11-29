@@ -144,17 +144,19 @@ jobs:
             --notes-file RELEASE_NOTES.ru.md \
             "$assets"/*
 
-          # main получает md-файлы именно опубликованного снимка.
-          md_list="$RUNNER_TEMP/md-files-$VERSION.txt"
-          md_tar="$RUNNER_TEMP/md-files-$VERSION.tar"
-          git ls-tree -r --name-only "$REF" | grep '\.md$' > "$md_list" || true
-          tar -cf "$md_tar" -T "$md_list"
+          # main — точная копия product-дерева опубликованного снимка.
+          # .github (авторелиз) и chat не трогаем, остальное заменяем целиком.
+          tree_list="$RUNNER_TEMP/tree-files-$VERSION.txt"
+          tree_tar="$RUNNER_TEMP/tree-$VERSION.tar"
+          git ls-tree -r --name-only "$REF" | grep -v '^\.github/' > "$tree_list" || true
+          tar -cf "$tree_tar" -T "$tree_list"
 
           git checkout -f -B main origin/main
-          find . -path ./.git -prune -o -path ./chat -prune -o -name '*.md' -type f -delete
-          tar -xf "$md_tar" -C .
+          find . -mindepth 1 -maxdepth 1 \
+            ! -name .git ! -name .github ! -name chat -exec rm -rf {} +
+          tar -xf "$tree_tar" -C .
           if ! git diff --quiet; then
             git add -A
-            git commit -q -m "docs: AXI v$VERSION"
+            git commit -q -m "release: AXI v$VERSION"
             git push origin main
           fi

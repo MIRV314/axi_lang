@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_model_field_after.axi:4
-    4 |     flint b = 1
-            ^ expected model fields before construct, found field after construct

@@ -1,3 +1,0 @@
-SYNTAX_ERROR: tests/new/err_model_self_missing.axi:1
-    1 | model Box:
-        ^ expected self(...) as the first statement of construct, found missing self(...)
