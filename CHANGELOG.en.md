@@ -1,0 +1,23 @@
+# Changelog
+
+> Russian original: [CHANGELOG.md](CHANGELOG.md). The Russian version is authoritative.
+
+## v0.0.1
+
+The idea and the first rules: one numeric type, indentation, string templates and the decision log. No compiler yet.
+
+## v0.0.2
+
+A minimal end-to-end LuaJIT compiler: lexer, parser and Lua code generator. Programs run in one command; `-c` builds standalone Lua.
+
+## v0.2.0
+
+The first complete compiler release: categorized errors with carets, built-in `# stdin:` input, `-c`, and 22 regression tests. This is the AXI starting point.
+
+## v0.3.0
+
+The new core model is enabled by default: globals without `ext`, strict mutation zones, and locals that cannot shadow globals.
+
+## v0.4.0
+
+Strict truthiness in `if`/`while`, `NOT`/`AND`/`OR` and `assert`; `panic("CATEGORY")`; optional type parameters in `[]`.
