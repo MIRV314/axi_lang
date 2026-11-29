@@ -1,0 +1,13 @@
+# личная песочница
+exam.axi
+exm.axi
+
+# артефакты компиляции (-c)
+*.axi.lua
+/examples/*.lua
+/dev/tests/**/*.lua
+/build/
+
+# кеш скомпилированного компилятора на AXI
+axi.lua
+/dev/axi.lua
