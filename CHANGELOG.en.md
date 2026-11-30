@@ -13,3 +13,7 @@ A minimal end-to-end LuaJIT compiler: lexer, parser and Lua code generator. Prog
 ## v0.2.0
 
 The first complete compiler release: categorized errors with carets, built-in `# stdin:` input, `-c`, and 22 regression tests. This is the AXI starting point.
+
+## v0.3.0
+
+The new core model is enabled by default: globals without `ext`, strict mutation zones, and locals that cannot shadow globals.
