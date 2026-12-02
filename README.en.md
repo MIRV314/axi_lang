@@ -4,7 +4,7 @@
 
 The name AXI refers to an axiom — a short basic rule from which the rest follows: the language is small and fast.
 
-Current version: **0.4.0**.
+Current version: **0.5.0**.
 
 ## Install
 
@@ -12,7 +12,7 @@ Only LuaJIT (`luajit` in `PATH`) is required.
 
 ```sh
 sh install.sh
-axi --version                     # axi 0.4.0
+axi --version                     # axi 0.5.0
 ```
 
 ## What is there
@@ -23,6 +23,7 @@ axi --version                     # axi 0.4.0
 - The decision log in `docs/`.
 - A minimal end-to-end LuaJIT compiler: lexer, parser and Lua backend.
 - Programs run with one command.
+- A run cache in `~/.cache/axi`; use `--no-cache` to disable it.
 - `-c` builds standalone Lua.
 - Error categories with a caret and file name.
 - Built-in `# stdin:` input.
@@ -33,6 +34,8 @@ axi --version                     # axi 0.4.0
 - Strict truthiness in `if`/`while`.
 - `NOT`, `AND`, `OR` and `assert`.
 - `panic("CATEGORY")`; optional type parameters in `[]`.
+- The `..` range operator with an exclusive right bound.
+- Fractional step; ranges in slices, loops and `in`.
 
 ## Not yet
 

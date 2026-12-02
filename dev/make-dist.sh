@@ -35,6 +35,7 @@ import zipfile
 
 root = pathlib.Path(sys.argv[1])
 repo = pathlib.Path(sys.argv[2])
+version = (repo / "VERSION").read_text().strip()
 lua = (root / "axi.lua").read_text()
 krt = (root / "src/krt.lua").read_text()
 
@@ -97,9 +98,121 @@ lua = lua.replace(runtime_call.group(0), "__AXI_DIST_RUNTIME", 1)
 lua = lua.replace(prelude_call.group(0), "__AXI_DIST_PRELUDE", 1)
 if "__AXI_EMBEDDED_COMPILER__" in lua:
     sys.exit("make-dist: метка встроенного компилятора уже встречается в Lua")
+# Кэш: shell считает ключ, компилятор сохраняет сгенерированную программу.
+hook_anchor = "\nkrt.SOURCE_PATH"
+hook = r'''if arg[1] == "--run-generated" then
+  krt.show = function(s)
+    local code = tostring(s):gsub("^#![^\n]*", "-- shebang", 1)
+    local saved = arg
+    local si = 2
+    while si <= #saved do
+      local a = saved[si]
+      if a == "--tokens" or a == "-c" or a == "--emit-lua"
+         or a == "--no-prelude" or a == "--run-generated" then
+        si = si + 1
+      else
+        break
+      end
+    end
+    local runargs = {}
+    local j = si + 1
+    while j <= #saved do
+      runargs[#runargs + 1] = saved[j]
+      j = j + 1
+    end
+    arg = runargs
+    local chunk, load_err = loadstring(code, "=_axi_generated")
+    if not chunk then
+      arg = saved
+      io.stderr:write("AXI internal error: " .. tostring(load_err) .. "\n")
+      os.exit(1)
+    end
+    local cache_file = os.getenv("AXI_CACHE_FILE")
+    if cache_file and cache_file ~= "" then
+      local uniq = tostring({}):gsub("[^%x]", "")
+      local tmp = cache_file .. ".tmp." .. tostring(os.time()) .. "." .. uniq
+      local f = io.open(tmp, "wb")
+      if f then
+        f:write("-- axi cache v1\n" .. code)
+        f:close()
+        if not os.rename(tmp, cache_file) then os.remove(tmp) end
+      end
+    end
+    chunk()
+    arg = saved
+    os.exit(0)
+  end
+end'''
+if lua.count(hook_anchor) != 1:
+    sys.exit("make-dist: не нашёл точку вставки run-хука — обновите make-dist.sh")
+lua = lua.replace(hook_anchor, "\n" + hook + hook_anchor, 1)
+salt = hashlib.sha256(lua.encode()).hexdigest()[:16]
+
 
 header = '''#!/bin/sh
-# axi 0.3.0 — автономный компилятор AXI.
+# --- AXI run cache (embedded compiler: __AXI_EMBEDDED_COMPILER__) -------
+axi_no_cache=0
+axi_mode=run
+axi_flags=""
+axi_src=""
+axi_src_i=0
+axi_i=0
+for axi_a in "$@"; do
+  case $axi_a in
+    --no-cache) axi_no_cache=1 ;;
+    --tokens) axi_mode=tokens ;;
+    -c) axi_mode=compile ;;
+    --emit-lua) axi_mode=emit ;;
+    --no-prelude) axi_flags="$axi_flags --no-prelude" ;;
+    --version|--update) axi_mode=meta ;;
+    lint|--lint) axi_mode=lint ;;
+    -*) ;;
+    *) axi_src=$axi_a; axi_src_i=$axi_i; break ;;
+  esac
+  axi_i=$((axi_i + 1))
+done
+if [ "${1-}" = "--version" ]; then
+  printf 'axi %s\n' "@AXI_VERSION@"
+  exit 0
+fi
+if [ "$axi_mode" = run ] && [ -n "$axi_src" ] && [ -f "$axi_src" ] \
+   && [ "$axi_no_cache" = 0 ] && [ "${AXI_NO_CACHE:-0}" != 1 ] \
+   && [ "${AXI_NO_CACHE:-0}" != true ] && [ "${AXI_NO_CACHE:-0}" != yes ]; then
+  axi_dir=${AXI_CACHE_DIR:-}
+  if [ -z "$axi_dir" ]; then
+    if [ -n "${XDG_CACHE_HOME:-}" ]; then
+      axi_dir=$XDG_CACHE_HOME/axi
+    elif [ -n "${HOME:-}" ]; then
+      axi_dir=$HOME/.cache/axi
+    fi
+  fi
+  if [ -n "$axi_dir" ]; then
+    axi_hash=""
+    if command -v sha256sum >/dev/null 2>&1; then
+      axi_hash=$({ printf '%s\n' "@CACHE_SALT@"; printf '%s\n' "$axi_flags"; printf '%s\n' "$axi_src"; cat "$axi_src"; } | sha256sum | cut -d' ' -f1)
+    elif command -v shasum >/dev/null 2>&1; then
+      axi_hash=$({ printf '%s\n' "@CACHE_SALT@"; printf '%s\n' "$axi_flags"; printf '%s\n' "$axi_src"; cat "$axi_src"; } | shasum -a 256 | cut -d' ' -f1)
+    fi
+    if [ -n "$axi_hash" ]; then
+      axi_cache="$axi_dir/$axi_hash.lua"
+      if [ -f "$axi_cache" ]; then
+        axi_first=""
+        IFS= read -r axi_first < "$axi_cache" 2>/dev/null || true
+        if [ "$axi_first" = "-- axi cache v1" ]; then
+          shift $((axi_src_i + 1))
+          exec luajit "$axi_cache" "$@"
+        fi
+        rm -f "$axi_cache" 2>/dev/null || true
+      fi
+      mkdir -p "$axi_dir" 2>/dev/null || true
+      AXI_CACHE_FILE=$axi_cache
+      export AXI_CACHE_FILE
+    fi
+  fi
+fi
+# -------------------------------------------------------------------------
+
+# axi 0.4.0 — автономный компилятор AXI.
 # lua-код компилятора вшит ниже; внешних файлов и каталога src/ не нужно.
 set -eu
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/axi.XXXXXX") || exit 1
@@ -116,6 +229,7 @@ flags=""
 src=""
 while [ $# -gt 0 ]; do
   case $1 in
+    --no-cache) shift ;;
     --tokens) flags="$flags --tokens"; mode=tokens; shift ;;
     -c) flags="$flags -c"; mode=compile; shift ;;
     --emit-lua) flags="$flags --emit-lua"; mode=emit; shift ;;
@@ -140,12 +254,15 @@ case "$mode" in
     exec luajit "$tmp/compiler.lua" $flags "$src"
     ;;
   run)
-    luajit "$tmp/compiler.lua" $flags "$src" > "$tmp/program.lua"
-    exec luajit "$tmp/program.lua" "$@"
+    luajit "$tmp/compiler.lua" --run-generated $flags "$src" "$@"
+    exit $?
     ;;
 esac
 exit 0
 '''
+
+header = header.replace("@AXI_VERSION@", version)
+header = header.replace("@CACHE_SALT@", salt)
 
 out = repo / "dist" / "axi"
 dist_text = header + "__AXI_EMBEDDED_COMPILER__\n" + lua

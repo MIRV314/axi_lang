@@ -1,8 +1,8 @@
-# AXI v0.4.0
+# AXI v0.5.0
 
-- Strict truthiness in `if`/`while`.
-- `NOT`, `AND`, `OR` and `assert`.
-- `panic("CATEGORY")`; optional type parameters in `[]`.
+- The `..` range operator with an exclusive right bound.
+- Fractional step; ranges in slices, loops and `in`.
+- A run cache in `~/.cache/axi`; `--no-cache` disables it.
 
 ### Install
 

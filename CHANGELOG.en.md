@@ -21,3 +21,9 @@ The new core model is enabled by default: globals without `ext`, strict mutation
 ## v0.4.0
 
 Strict truthiness in `if`/`while`, `NOT`/`AND`/`OR` and `assert`; `panic("CATEGORY")`; optional type parameters in `[]`.
+
+## v0.5.0
+
+The `..` range operator with an exclusive right bound and fractional step. Ranges are created in place and work in slices, loops and `in`.
+
+Repeated runs use a generated-Lua cache in `~/.cache/axi`; disable it with `--no-cache`.
