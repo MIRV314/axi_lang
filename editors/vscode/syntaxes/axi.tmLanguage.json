@@ -1,0 +1,88 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "AXI",
+  "scopeName": "source.axi",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#strings" },
+    { "include": "#functions" },
+    { "include": "#models" },
+    { "include": "#error-categories" },
+    { "include": "#builtins" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#constants" },
+    { "include": "#numbers" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "name": "comment.line.number-sign.axi",
+      "match": "#.*$"
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.axi",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.axi",
+              "match": "\\\\."
+            },
+            {
+              "name": "meta.interpolation.axi",
+              "begin": "\\{",
+              "end": "\\}",
+              "patterns": [
+                { "include": "$self" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "functions": {
+      "match": "^\\s*func\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "entity.name.function.axi" }
+      }
+    },
+    "models": {
+      "match": "^\\s*(model|method|construct)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": { "name": "storage.type.axi" },
+        "2": { "name": "entity.name.type.axi" }
+      }
+    },
+    "error-categories": {
+      "name": "support.constant.error.axi",
+      "match": "\\b(ANY_ERROR|ARGCOUNT_ERROR|ASSERT_ERROR|CONST_ERROR|EXPECT_ERROR|FILE_ERROR|NAME_ERROR|PANIC_ERROR|RUNTIME_ERROR|TYPE_MISMATCH_ERROR|TYPE_ERROR|VALUE_ERROR)\\b"
+    },
+    "builtins": {
+      "name": "support.function.builtin.axi",
+      "match": "\\b(show|show_err|input|len|type|str|flint|up|low|title|abs|round|floor|ceil|sqrt|min|max|sum|avg|keys|values|upk|sort|reverse|clear|map|filter|reduce|read_file|write_file|file_exists|args|exit|time_ms|is_tty|system|assert|expect)\\b"
+    },
+    "keywords": {
+      "name": "keyword.control.axi",
+      "match": "\\b(func|model|method|construct|if|elif|else|for|in|while|break|continue|return|is|AND|OR|NOT|glob|self|init|try|trigger|finally|panic|import_file|from_file|import_lib|from_lib)\\b"
+    },
+    "types": {
+      "name": "storage.type.axi",
+      "match": "\\b(str|flint|bool|list|dict|froz)\\b"
+    },
+    "constants": {
+      "name": "constant.language.axi",
+      "match": "\\b(TRUE|FALSE|NONE|Error|error)\\b"
+    },
+    "numbers": {
+      "name": "constant.numeric.axi",
+      "match": "\\b[0-9]+(\\.[0-9]+)?\\b"
+    },
+    "operators": {
+      "name": "keyword.operator.axi",
+      "match": "(=>|\\*\\*|//|\\+\\+|\\+=|-=|\\*=|/=|==|!=|<=|>=|\\.\\.|[-+*/%=<>!])"
+    }
+  }
+}

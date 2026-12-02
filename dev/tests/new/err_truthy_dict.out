@@ -1,0 +1,3 @@
+TYPE_ERROR: tests/new/err_truthy_dict.axi:2
+    2 | if d:
+           ^ expected bool condition (TRUE, FALSE or NONE), found dict

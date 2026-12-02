@@ -1,0 +1,3 @@
+VALUE_ERROR: tests/new/err_avg.axi:1
+    1 | show({avg([])})
+        ^ avg of empty list
