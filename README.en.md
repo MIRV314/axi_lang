@@ -4,7 +4,7 @@
 
 The name AXI refers to an axiom — a short basic rule from which the rest follows: the language is small and fast.
 
-Current version: **0.3.0**.
+Current version: **0.4.0**.
 
 ## Install
 
@@ -12,7 +12,7 @@ Only LuaJIT (`luajit` in `PATH`) is required.
 
 ```sh
 sh install.sh
-axi --version                     # axi 0.3.0
+axi --version                     # axi 0.4.0
 ```
 
 ## What is there
@@ -30,6 +30,9 @@ axi --version                     # axi 0.3.0
 - Global declarations without `ext`.
 - Strict mutation zones.
 - Local names cannot shadow globals.
+- Strict truthiness in `if`/`while`.
+- `NOT`, `AND`, `OR` and `assert`.
+- `panic("CATEGORY")`; optional type parameters in `[]`.
 
 ## Not yet
 

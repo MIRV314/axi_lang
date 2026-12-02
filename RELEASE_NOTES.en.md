@@ -1,8 +1,8 @@
-# AXI v0.3.0
+# AXI v0.4.0
 
-- Global declarations without `ext`.
-- Strict mutation zones.
-- Local names cannot shadow globals.
+- Strict truthiness in `if`/`while`.
+- `NOT`, `AND`, `OR` and `assert`.
+- `panic("CATEGORY")`; optional type parameters in `[]`.
 
 ### Install
 

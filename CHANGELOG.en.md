@@ -17,3 +17,7 @@ The first complete compiler release: categorized errors with carets, built-in `#
 ## v0.3.0
 
 The new core model is enabled by default: globals without `ext`, strict mutation zones, and locals that cannot shadow globals.
+
+## v0.4.0
+
+Strict truthiness in `if`/`while`, `NOT`/`AND`/`OR` and `assert`; `panic("CATEGORY")`; optional type parameters in `[]`.

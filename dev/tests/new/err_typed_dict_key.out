@@ -1,0 +1,3 @@
+TYPE_ERROR: tests/new/err_typed_dict_key.axi:1
+    1 | dict[flint, str] d = {}
+        ^ expected str dict key, found flint
