@@ -1,0 +1,3 @@
+NAME_ERROR: tests/new/err_reserved_param.axi:1
+    1 | func f(flint count):
+                     ^ expected free name, found reserved 'count'
