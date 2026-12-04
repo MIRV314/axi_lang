@@ -410,6 +410,22 @@ function krt.num_sqrt(n)
   return math.sqrt(n)
 end
 
+function krt.num_factorial(n)
+  n = krt.as_flint(n)
+  if n <= 1 then return 1 end
+  local r = 1
+  for i = 2, n do r = r * i end
+  return r
+end
+
+function krt.num_fib(n)
+  n = krt.as_flint(n)
+  if n <= 1 then return n end
+  local a, b = 0, 1
+  for i = 2, n do a, b = b, a + b end
+  return b
+end
+
 local function extrema(args, count, want_max)
   local m
   if count == 1 and krt.is_list(args[1]) then
@@ -450,6 +466,11 @@ end
 -- ---------- проверки типов в рантайме ----------
 
 function krt.as_flint(v)
+  if type(v) == "string" then
+    local n = tonumber(v)
+    if n ~= nil then return n end
+    krt.fail("TYPE_MISMATCH_ERROR", "expected flint, found str: " .. v)
+  end
   if type(v) ~= "number" then
     krt.fail("TYPE_MISMATCH_ERROR", "expected flint, found " .. krt.typeof(v))
   end
@@ -470,14 +491,14 @@ function krt.as_bool(v)
   return v
 end
 
--- flint(x): число как есть, bool → 1/0, str → разбор (мусор — VALUE_ERROR).
+-- flint(x): число как есть, bool → 1/0, str → разбор (мусор — TYPE_MISMATCH_ERROR).
 function krt.to_flint(v)
   if type(v) == "number" then return v end
   if type(v) == "boolean" then return v and 1 or 0 end
   if type(v) == "string" then
     local n = tonumber(v)
     if n == nil then
-      krt.fail("VALUE_ERROR", "cannot convert str to flint: " .. v)
+      krt.fail("TYPE_MISMATCH_ERROR", "expected flint, found str: " .. v)
     end
     return n
   end
@@ -506,15 +527,19 @@ end
 -- ---------- типизированные коллекции ----------
 
 -- Спецификация приходит от компилятора в каноническом виде:
---   list[flint, str], froz[bool], dict[str, flint].
--- Внутри скобок только str/flint/bool; вложенность и модели запрещены.
+--   list[flint, str], froz[bool], dict[str], dict[flint|list].
+-- Ключ словаря — str или flint; значение — любой тип.
 local BASE_TYPES = { str = true, flint = true, bool = true }
 
 local function split_args(s)
   local out = {}
   local start = 1
+  local depth = 0
   for i = 1, #s do
-    if s:sub(i, i) == "," then
+    local c = s:sub(i, i)
+    if c == "[" then depth = depth + 1 end
+    if c == "]" then depth = depth - 1 end
+    if c == "," and depth == 0 then
       out[#out + 1] = s:sub(start, i - 1)
       start = i + 1
     end
@@ -542,8 +567,10 @@ local function check_base(t, v, where)
 end
 
 local function one_of(args, v)
+  local got = krt.typeof(v)
   for i = 1, #args do
-    if krt.typeof(v) == args[i] then return true end
+    local want = spec_info(args[i])
+    if want == "any" or want == got then return true end
   end
   return false
 end
@@ -574,8 +601,10 @@ function krt.check_type(spec, v, where)
     if not krt.is_dict(v) then type_error(where, spec, v) end
     if args then
       for i = 1, #v.keys do
-        check_base(args[1], v.keys[i], where .. ".key")
-        check_base(args[2], v.vals[i], where .. "[" .. krt.tostr(v.keys[i]) .. "]")
+        if args[1] then check_base(args[1], v.keys[i], where .. ".key") end
+        if args[2] and BASE_TYPES[args[2]] then
+          check_base(args[2], v.vals[i], where .. "[" .. krt.tostr(v.keys[i]) .. "]")
+        end
       end
     end
     return v
@@ -1107,8 +1136,10 @@ end
 function krt.dict_set(d, k, v)
   local args = dict_args(d)
   if args then
-    check_base(args[1], k, "dict key")
-    check_base(args[2], v, "dict value")
+    if args[1] then check_base(args[1], k, "dict key") end
+    if args[2] and BASE_TYPES[args[2]] then
+      check_base(args[2], v, "dict value")
+    end
   end
   local p = dict_pos(d, k)
   if p then
@@ -1127,8 +1158,9 @@ function krt.dict_get(d, k)
 end
 
 local function dict_key(k)
-  if type(k) ~= "string" then
-    krt.fail("TYPE_MISMATCH_ERROR", "dict key must be str, found " .. krt.typeof(k))
+  local tk = type(k)
+  if tk ~= "string" and tk ~= "number" then
+    krt.fail("TYPE_MISMATCH_ERROR", "dict key must be str or flint, found " .. krt.typeof(k))
   end
   return k
 end
@@ -1380,6 +1412,8 @@ end
 -- ---------- файлы ----------
 
 function krt.read_file(path)
+  local embedded = krt.EMBEDDED_SOURCES[path]
+  if embedded then return embedded end
   local f = io.open(path, "rb")
   if not f then
     krt.fail("FILE_ERROR", "cannot read file: " .. path)
@@ -1400,10 +1434,183 @@ function krt.write_file(path, text)
 end
 
 function krt.file_exists(path)
+  if krt.EMBEDDED_SOURCES[path] then return true end
   local f = io.open(path, "rb")
   if not f then return false end
   f:close()
   return true
+end
+
+-- Встроенные в дистрибутив исходники (stdlib). Обычная сборка оставляет
+-- таблицу пустой и читает файлы с диска.
+krt.EMBEDDED_SOURCES = krt.EMBEDDED_SOURCES or {}
+
+function krt.copy_file(src, dst)
+  local f = io.open(src, "rb")
+  if not f then return false end
+  local data = f:read("*a")
+  f:close()
+  local o = io.open(dst, "wb")
+  if not o then return false end
+  o:write(data)
+  o:close()
+  return true
+end
+
+function krt.remove_file(path)
+  local ok = os.remove(path)
+  return ok == true
+end
+
+-- ---------- JSON ----------
+
+local function json_fail(msg)
+  krt.fail("VALUE_ERROR", "json: " .. msg)
+end
+
+local function json_ws(s, i)
+  while i <= #s and s:sub(i, i):match("%s") do i = i + 1 end
+  return i
+end
+
+local function json_utf8(cp)
+  if cp < 0x80 then return string.char(cp) end
+  if cp < 0x800 then
+    return string.char(0xC0 + math.floor(cp / 0x40), 0x80 + cp % 0x40)
+  end
+  return string.char(0xE0 + math.floor(cp / 0x1000),
+    0x80 + math.floor(cp / 0x40) % 0x40, 0x80 + cp % 0x40)
+end
+
+local JSON_ESCAPES = { ['"'] = '"', ['\\'] = '\\', ['/'] = '/',
+  b = '\b', f = '\f', n = '\n', r = '\r', t = '\t' }
+
+local function json_read_string(s, i)
+  if s:sub(i, i) ~= '"' then json_fail("string expected") end
+  i = i + 1
+  local out = {}
+  while i <= #s do
+    local c = s:sub(i, i)
+    if c == '"' then return table.concat(out), i + 1 end
+    if c == '\\' then
+      i = i + 1
+      local e = s:sub(i, i)
+      if e == 'u' then
+        local hex = s:sub(i + 1, i + 4)
+        if #hex ~= 4 or not hex:match("^%x%x%x%x$") then json_fail("bad unicode escape") end
+        out[#out + 1] = json_utf8(tonumber(hex, 16))
+        i = i + 4
+      elseif JSON_ESCAPES[e] then
+        out[#out + 1] = JSON_ESCAPES[e]
+      else
+        json_fail("bad escape")
+      end
+    else
+      out[#out + 1] = c
+    end
+    i = i + 1
+  end
+  json_fail("unterminated string")
+end
+
+local function json_read_value(s, i, depth)
+  if depth > 64 then json_fail("too deep") end
+  i = json_ws(s, i)
+  local c = s:sub(i, i)
+  if c == '{' then
+    local d = krt.dict()
+    i = json_ws(s, i + 1)
+    if s:sub(i, i) == '}' then return d, i + 1 end
+    while true do
+      local key
+      key, i = json_read_string(s, i)
+      i = json_ws(s, i)
+      if s:sub(i, i) ~= ':' then json_fail("':' expected") end
+      local v
+      v, i = json_read_value(s, i + 1, depth + 1)
+      krt.dict_add(d, key, v)
+      i = json_ws(s, i)
+      local sep = s:sub(i, i)
+      if sep == ',' then
+        i = json_ws(s, i + 1)
+      elseif sep == '}' then
+        return d, i + 1
+      else
+        json_fail("',' or '}' expected")
+      end
+    end
+  elseif c == '[' then
+    local xs = {}
+    i = json_ws(s, i + 1)
+    if s:sub(i, i) == ']' then return krt.list(xs), i + 1 end
+    while true do
+      local v
+      v, i = json_read_value(s, i, depth + 1)
+      xs[#xs + 1] = v
+      i = json_ws(s, i)
+      local sep = s:sub(i, i)
+      if sep == ',' then
+        i = json_ws(s, i + 1)
+      elseif sep == ']' then
+        return krt.list(xs), i + 1
+      else
+        json_fail("',' or ']' expected")
+      end
+    end
+  elseif c == '"' then
+    return json_read_string(s, i)
+  elseif s:sub(i, i + 3) == 'true' then
+    return true, i + 4
+  elseif s:sub(i, i + 4) == 'false' then
+    return false, i + 5
+  elseif s:sub(i, i + 3) == 'null' then
+    return krt.NONE, i + 4
+  end
+  local num = s:match("^-?%d+%.?%d*[eE]?[-+]?%d*", i)
+  if num then return tonumber(num), i + #num end
+  json_fail("value expected")
+end
+
+function krt.json_parse(s)
+  local v, i = json_read_value(s, 1, 0)
+  i = json_ws(s, i)
+  if i <= #s then json_fail("trailing data") end
+  if not krt.is_dict(v) then krt.fail("TYPE_ERROR", "json: top-level object expected") end
+  return v
+end
+
+local function json_quote(s)
+  s = s:gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n")
+    :gsub("\r", "\\r"):gsub("\t", "\\t")
+  return '"' .. s .. '"'
+end
+
+local function json_write(v, depth)
+  if depth > 64 then json_fail("too deep") end
+  if v == nil or v == krt.NONE then return "null" end
+  local t = type(v)
+  if t == "string" then return json_quote(v) end
+  if t == "number" then return krt.num_to_str(v) end
+  if t == "boolean" then return v and "true" or "false" end
+  if krt.is_list(v) or krt.is_froz(v) then
+    local out = {}
+    for i = 1, #v do out[i] = json_write(v[i], depth + 1) end
+    return "[" .. table.concat(out, ", ") .. "]"
+  end
+  if krt.is_dict(v) then
+    local out = {}
+    for i = 1, #v.keys do
+      local k = v.keys[i]
+      local ks = type(k) == "string" and json_quote(k) or krt.num_to_str(k)
+      out[i] = ks .. ": " .. json_write(v.vals[i], depth + 1)
+    end
+    return "{" .. table.concat(out, ", ") .. "}"
+  end
+  krt.fail("TYPE_ERROR", "json: cannot stringify " .. krt.typeof(v))
+end
+
+function krt.json_stringify(v)
+  return json_write(v, 0)
 end
 
 -- ---------- процесс ----------

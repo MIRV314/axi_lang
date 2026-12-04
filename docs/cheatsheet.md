@@ -13,3 +13,7 @@ show(x)
 for i 1..5:
     show(i)
 ```
+
+```axi
+import_lib std/fos
+```

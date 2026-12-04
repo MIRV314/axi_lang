@@ -1,8 +1,8 @@
-# AXI v0.5.0
+# AXI v0.6.0
 
-- The `..` range operator with an exclusive right bound.
-- Fractional step; ranges in slices, loops and `in`.
-- A run cache in `~/.cache/axi`; `--no-cache` disables it.
+- Modules and imports: `import_file`, `from_file`, `import_lib`, `from_lib`, `namespace`.
+- The `std/fos` and `std/cli` libraries.
+- The `kpm` package manager.
 
 ### Install
 

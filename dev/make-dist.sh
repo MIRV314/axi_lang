@@ -21,7 +21,7 @@ mkdir -p "$repo/dist"
 
 # Документы копируются до сборки архивов, чтобы VERSION/CHANGELOG внутри
 # axi-win.zip совпадали с текущей версией.
-for f in LICENSE NOTICE VERSION CHANGELOG.md; do
+for f in README.md LICENSE NOTICE VERSION CHANGELOG.md; do
   cp "$repo/$f" "$repo/dist/$f"
 done
 
@@ -89,7 +89,31 @@ anchor = 'local __AXI_SOURCE = "axi.axi"\n'
 if lua.count(anchor) != 1:
     sys.exit("make-dist: не нашёл объявление __AXI_SOURCE")
 
-runtime = "local __AXI_DIST_RUNTIME = [==[\n" + krt + "]==]\n\n"
+# Стандартная библиотека встраивается в рантайм каждой собранной программы:
+# установленному axi не нужна папка stdlib на диске.
+stdlib_entries = []
+for name in ("fos", "cli"):
+    src = (root / "stdlib" / (name + ".axi")).read_text()
+    if "]==]" in src or "]===[" in src:
+        sys.exit("make-dist: встроенный stdlib содержит разделитель long-bracket")
+    # Внешний рантайм уже лежит в [==[ ... ]==], поэтому внутри берём уровень выше.
+    stdlib_entries.append('  ["./stdlib/%s.axi"] = [===[\n%s]===]' % (name, src))
+stdlib_lua = "krt.EMBEDDED_SOURCES = {\n" + ",\n".join(stdlib_entries) + "\n}\n"
+if krt.count("\nreturn krt\n") != 1:
+    sys.exit("make-dist: не нашёл 'return krt' в runtime")
+krt_with_stdlib = krt.replace("\nreturn krt\n", "\n" + stdlib_lua + "return krt\n")
+
+# Сам компилятор тоже должен видеть встроенный stdlib при разборе import_lib.
+rt_open = "local krt = (function()\n"
+rt_close = "\nend)()\n"
+start = lua.find(rt_open)
+end = lua.find(rt_close, start) if start >= 0 else -1
+if start < 0 or end < 0:
+    sys.exit("make-dist: не нашёл встроенный runtime компилятора")
+insert_at = end + len(rt_close)
+lua = lua[:insert_at] + stdlib_lua + lua[insert_at:]
+
+runtime = "local __AXI_DIST_RUNTIME = [==[\n" + krt_with_stdlib + "]==]\n\n"
 prelude_lua = "local __AXI_DIST_PRELUDE = [==[\n" + prelude + "]==]\n\n"
 lua = lua.replace(anchor, anchor + runtime + prelude_lua, 1)
 lua = lua.replace(runtime_guard, "true", 1)
@@ -212,7 +236,7 @@ if [ "$axi_mode" = run ] && [ -n "$axi_src" ] && [ -f "$axi_src" ] \
 fi
 # -------------------------------------------------------------------------
 
-# axi 0.4.0 — автономный компилятор AXI.
+# axi 0.5.0 — автономный компилятор AXI.
 # lua-код компилятора вшит ниже; внешних файлов и каталога src/ не нужно.
 set -eu
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/axi.XXXXXX") || exit 1
@@ -274,6 +298,27 @@ marker = "__AXI_EMBEDDED_COMPILER__\n"
 if dist_text.count(marker) != 1:
     sys.exit("make-dist: не нашёл метку встроенного компилятора")
 (repo / "dist" / "axi-win.lua").write_text(dist_text.split(marker, 1)[1])
+
+# kpm: автономный Lua-скрипт с оболочкой, как у axi.
+kpm_src = (root / "kpm.lua").read_text()
+kpm_header = '''#!/bin/sh
+# kpm 0.5.0 — менеджер пакетов AXI.
+set -eu
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/kpm.XXXXXX") || exit 1
+trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+awk 'seen { print } /^__KPM_EMBEDDED__$/ { seen = 1 }' "$0" > "$tmp/kpm.lua"
+AXI_COMPILER="$dir/axi" exec luajit "$tmp/kpm.lua" "$@"
+'''
+kpm_out = repo / "dist" / "kpm"
+kpm_out.write_text(kpm_header + "__KPM_EMBEDDED__\n" + kpm_src)
+kpm_out.chmod(0o755)
+(repo / "dist" / "kpm-win.lua").write_text(kpm_src)
+
+kpm_cmd = '''@echo off
+set "AXI_COMPILER=%~dp0axi.cmd"
+luajit "%~dp0kpm-win.lua" %*
+'''
 
 axi_cmd = r'''@echo off
 setlocal EnableExtensions
@@ -389,6 +434,10 @@ copy /Y "%SRC%axi.cmd" "%DEST%\axi.cmd" >nul
 if errorlevel 1 goto fail
 copy /Y "%SRC%axi.cmd" "%DEST%\axi.cmd" >nul
 if errorlevel 1 goto fail
+copy /Y "%SRC%kpm-win.lua" "%DEST%\kpm-win.lua" >nul
+if errorlevel 1 goto fail
+copy /Y "%SRC%kpm.cmd" "%DEST%\kpm.cmd" >nul
+if errorlevel 1 goto fail
 for %%F in (README.md LICENSE NOTICE VERSION CHANGELOG.md) do (
   if exist "%SRC%%%F" copy /Y "%SRC%%%F" "%DEST%\%%F" >nul
 )
@@ -411,20 +460,29 @@ exit /b 1
 for name, text in [
     ("axi.cmd", axi_cmd),
     ("axi.cmd", axi_cmd),
+    ("kpm.cmd", kpm_cmd),
     ("install-win.cmd", install_win_cmd),
 ]:
     (repo / "dist" / name).write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
-win_assets = ["axi-win.lua", "axi.cmd", "axi.cmd", "install-win.cmd",
-              "README.md", "LICENSE", "NOTICE", "VERSION", "CHANGELOG.md"]
+win_assets = ["axi-win.lua", "axi.cmd", "axi.cmd", "kpm-win.lua",
+              "kpm.cmd", "install-win.cmd", "README.md", "LICENSE", "NOTICE",
+              "VERSION", "CHANGELOG.md"]
+# Фиксируем время и атрибуты: иначе mtime перезаписанных файлов попадает в zip,
+# и повторная сборка меняет SHA256SUMS (CI ловит это через git diff --exit-code).
 with zipfile.ZipFile(repo / "dist" / "axi-win.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for name in win_assets:
         path = repo / "dist" / name
-        if path.exists():
-            z.write(path, name)
+        if not path.exists():
+            continue
+        info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.create_system = 0
+        info.external_attr = 0o644 << 16
+        z.writestr(info, path.read_bytes())
 
 checksum_lines = []
-for name in ["axi", "axi-win.zip"]:
+for name in ["axi", "kpm", "axi-win.zip"]:
     digest = hashlib.sha256((repo / "dist" / name).read_bytes()).hexdigest()
     checksum_lines.append(f"{digest}  {name}\n")
 (repo / "dist" / "SHA256SUMS").write_text("".join(checksum_lines))
@@ -433,6 +491,8 @@ PY
 # Корневой axi — тот же бинарник, что и в dist/.
 cp "$repo/dist/axi" "$repo/axi"
 chmod 755 "$repo/axi"
+cp "$repo/dist/kpm" "$repo/kpm"
+chmod 755 "$repo/kpm"
 
 # Windows-вариант — тот же встроенный Lua; проверяем, что он запускается.
 luajit "$repo/dist/axi-win.lua" --version >/dev/null

@@ -26,4 +26,6 @@ Strict truthiness in `if`/`while`, `NOT`/`AND`/`OR` and `assert`; `panic("CATEGO
 
 The `..` range operator with an exclusive right bound and fractional step. Ranges are created in place and work in slices, loops and `in`.
 
-Repeated runs use a generated-Lua cache in `~/.cache/axi`; disable it with `--no-cache`.
+## v0.6.0
+
+Modules and imports, the `std/fos` and `std/cli` libraries, and the `kpm` package manager.

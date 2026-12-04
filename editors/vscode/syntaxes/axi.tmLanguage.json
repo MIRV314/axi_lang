@@ -62,11 +62,11 @@
     },
     "builtins": {
       "name": "support.function.builtin.axi",
-      "match": "\\b(show|show_err|input|len|type|str|flint|up|low|title|abs|round|floor|ceil|sqrt|min|max|sum|avg|keys|values|upk|sort|reverse|clear|map|filter|reduce|read_file|write_file|file_exists|args|exit|time_ms|is_tty|system|assert|expect)\\b"
+      "match": "\\b(show|show_err|input|len|type|str|flint|up|low|title|abs|round|floor|ceil|sqrt|factorial|fib|min|max|sum|avg|keys|values|upk|sort|reverse|clear|map|filter|reduce|read_file|write_file|file_exists|copy_file|remove_file|json_parse|json_stringify|raise|args|exit|time_ms|is_tty|system|assert|expect)\\b"
     },
     "keywords": {
       "name": "keyword.control.axi",
-      "match": "\\b(func|model|method|construct|if|elif|else|for|in|while|break|continue|return|is|AND|OR|NOT|glob|self|init|try|trigger|finally|panic|import_file|from_file|import_lib|from_lib)\\b"
+      "match": "\\b(func|model|method|construct|if|elif|else|for|in|while|break|continue|return|is|AND|OR|NOT|glob|self|init|try|trigger|finally|panic|import_file|from_file|import_lib|from_lib|namespace)\\b"
     },
     "types": {
       "name": "storage.type.axi",

@@ -73,6 +73,8 @@ func pad5(flint n) -> str:
     return cat([spaces(5 - len(s)), s])
 
 func report_error(dict e, str src):
+    if e.contains("source") AND NOT (e[source] is NONE):
+        src = e[source]
     list lines = split_lines(src)
     str ecat = "SYNTAX_ERROR"
     if e.contains("cat"):
@@ -164,6 +166,8 @@ func is_keyword(str w) -> bool:
     if w == "init" OR w == "import_file" OR w == "from_file":
         return TRUE
     if w == "import_lib" OR w == "from_lib":
+        return TRUE
+    if w == "namespace":
         return TRUE
     if w == "str" OR w == "flint" OR w == "bool" OR w == "list" OR w == "dict":
         return TRUE
@@ -518,7 +522,7 @@ func peek_value(dict st) -> str:
 func fail(dict st, dict t, str ecat, str expected, str found):
     if NOT (st[err] is NONE):
         return:
-    dict e = {cat: ecat, line: 1, col: 1, expected: expected, found: found, path: st[path]}
+    dict e = {cat: ecat, line: 1, col: 1, expected: expected, found: found, path: st[path], source: st[source]}
     if len(t) > 0:
         e.add("line", t[line])
         e.add("col", t[col])
@@ -564,9 +568,14 @@ func type_args(str t) -> list:
         if t[i] == "[":
             str inner = t[i + 1..len(t) - 1]
             flint start = 0
+            flint depth = 0
             flint j = 0
             while j <= len(inner):
-                if j == len(inner) OR inner[j] == ",":
+                if j < len(inner) AND inner[j] == "[":
+                    depth += 1
+                elif j < len(inner) AND inner[j] == "]":
+                    depth -= 1
+                if j == len(inner) OR (inner[j] == "," AND depth == 0):
                     out.add(inner[start..j])
                     start = j + 1
                 j += 1
@@ -574,9 +583,12 @@ func type_args(str t) -> list:
         i += 1
     return out
 
-# str / flint / bool / list[T,...] / froz[T,...] / dict[K,V].
+# str / flint / bool / any / list[T,...] / froz[T,...] / dict[K] / dict[K|V].
 func parse_type_spec(dict st) -> str:
     dict t = tk(st)
+    if t[type] == "name" AND t[value] == "any":
+        advance(st)
+        return "any"
     if t[type] != "kw":
         fail(st, t, "TYPE_ERROR", "type name", describe_tok(t))
         return ""
@@ -593,11 +605,12 @@ func parse_type_spec(dict st) -> str:
     list targs = []
     while TRUE:
         dict at = tk(st)
-        if at[type] != "kw" OR NOT is_base_type(at[value]):
-            fail(st, at, "TYPE_ERROR", "str, flint or bool", describe_tok(at))
+        if at[type] != "kw" AND NOT (at[type] == "name" AND at[value] == "any"):
+            fail(st, at, "TYPE_ERROR", "type name", describe_tok(at))
             return ""
-        str av = at[value]
-        advance(st)
+        str av = parse_type_spec(st)
+        if NOT (st[err] is NONE):
+            return ""
         targs.add(av)
         if tok_is(tk(st), "op", ",") OR (base == "dict" AND tok_is(tk(st), "op", "|")):
             advance(st)
@@ -607,11 +620,12 @@ func parse_type_spec(dict st) -> str:
     if NOT (st[err] is NONE):
         return ""
     if base == "dict":
-        if len(targs) != 2:
-            fail(st, t, "TYPE_ERROR", "dict[key type,value type]", "wrong number of type arguments")
+        if len(targs) < 1 OR len(targs) > 2:
+            fail(st, t, "TYPE_ERROR", "dict[key] or dict[key|value]", "wrong number of type arguments")
             return ""
-        if targs[0] != "str":
-            fail(st, t, "TYPE_ERROR", "str dict key", targs[0])
+        str dkey = targs[0]
+        if dkey != "str" AND dkey != "flint":
+            fail(st, t, "TYPE_ERROR", "str or flint dict key", dkey)
             return ""
     return cat([base, "[", targs.join(","), "]"])
 
@@ -619,7 +633,51 @@ func is_numeric(str t) -> bool:
     return t == "flint" OR t == "NONE" OR t == "any"
 
 func assignable(str from, str to) -> bool:
+    if from == "str" AND to == "flint":
+        return TRUE
+    if to == "any":
+        return TRUE
     return from == "NONE" OR from == "any" OR from == to
+
+# Числовая ли строка-литерал. Проверка на компиляции: "x" в flint не годится.
+func str_number_literal(str s) -> bool:
+    flint i = 0
+    bool dot = FALSE
+    bool digit = FALSE
+    if len(s) > 0:
+        if s[0] == "-":
+            i = 1
+    while i < len(s):
+        str c = s[i]
+        if c == ".":
+            if dot:
+                return FALSE
+            dot = TRUE
+        elif "0123456789".contains(c):
+            digit = TRUE
+        else:
+            return FALSE
+        i += 1
+    return digit
+
+func str_literal_ok(dict e, str target) -> bool:
+    if target != "flint" OR e[t] != "str" OR e[k] != "str":
+        return TRUE
+    list parts = e[parts]
+    str s = ""
+    flint i = 0
+    while i < len(parts):
+        dict p = parts[i]
+        if p[kind] != "text":
+            return TRUE
+        s = cat([s, p[value]])
+        i += 1
+    return str_number_literal(s)
+
+func coercion_ok(dict e, str target) -> bool:
+    if NOT assignable(e[t], target):
+        return FALSE
+    return str_literal_ok(e, target)
 
 func is_compare(str op) -> bool:
     return op == "==" OR op == "!=" OR op == "<" OR op == "<=" OR op == ">" OR op == ">="
@@ -688,6 +746,10 @@ func builtin_info(str name) -> dict:
         return {ok: TRUE, n: 1, ret: "flint", a1: "flint"}
     if name == "sqrt":
         return {ok: TRUE, n: 1, ret: "flint", a1: "flint"}
+    if name == "factorial":
+        return {ok: TRUE, n: 1, ret: "flint", a1: "flint"}
+    if name == "fib":
+        return {ok: TRUE, n: 1, ret: "flint", a1: "flint"}
     if name == "min":
         return {ok: TRUE, variadic: TRUE, min: 1, max: 9, ret: "flint", a1: "flint"}
     if name == "max":
@@ -726,10 +788,20 @@ func builtin_info(str name) -> dict:
         return {ok: TRUE, n: 2, ret: "bool", a1: "str", a2: "str"}
     if name == "file_exists":
         return {ok: TRUE, n: 1, ret: "bool", a1: "str"}
+    if name == "copy_file":
+        return {ok: TRUE, n: 2, ret: "bool", a1: "str", a2: "str"}
+    if name == "remove_file":
+        return {ok: TRUE, n: 1, ret: "bool", a1: "str"}
+    if name == "json_parse":
+        return {ok: TRUE, n: 1, ret: "dict", a1: "str"}
+    if name == "json_stringify":
+        return {ok: TRUE, n: 1, ret: "str", a1: "any"}
     if name == "args":
         return {ok: TRUE, n: 0, ret: "list", a1: "any"}
     if name == "exit":
         return {ok: TRUE, n: 1, ret: "NONE", a1: "flint"}
+    if name == "raise":
+        return {ok: TRUE, n: 2, ret: "NONE", a1: "str", a2: "str"}
     if name == "time_ms":
         return {ok: TRUE, n: 0, ret: "flint", a1: "any"}
     if name == "is_tty":
@@ -817,6 +889,15 @@ func is_reserved(str name) -> bool:
     # Методы типов — тоже занятые имена: `add`, `take`, `contains`, `text` и т.д.
     return method_info("str", name)[ok] OR method_info("list", name)[ok] OR method_info("dict", name)[ok] OR method_info("expect", name)[ok] OR name == "text"
 
+# Имена функций могут совпадать с методами типов: вызов `x.add(...)` всё равно
+# разрешается как метод, а отдельная функция `add(...)` — как обычная.
+func is_func_name_free(str name) -> bool:
+    if is_builtin(name) OR name == "show" OR name == "show_err" OR name == "input" OR name == "Error":
+        return FALSE
+    if name == "error" OR name == "ANY_ERROR":
+        return FALSE
+    return TRUE
+
 # Встроенная модель Error: схема известна компилятору, объект создаёт рантайм.
 func error_schema() -> dict:
     dict fields = {cat: "str", msg: "str", file: "str", line: "flint", col: "flint"}
@@ -900,6 +981,16 @@ func plain_string_of(dict st, dict t) -> str:
         buf.add(p[value])
     return buf.join("")
 
+func dirname(str p) -> str:
+    flint i = len(p) - 1
+    while i >= 0:
+        if p[i] == "/":
+            if i == 0:
+                return "/"
+            return p[..i]
+        i -= 1
+    return "."
+
 # Соответствует ли литерал параметризованному типу.
 func literal_ok(dict st, dict e, str spec) -> bool:
     str base = base_type(spec)
@@ -912,8 +1003,8 @@ func literal_ok(dict st, dict e, str spec) -> bool:
             dict it = it0
             bool ok = FALSE
             for a0 in targs:
-                str want = a0
-                if it[t] == want:
+                str want = base_type(a0)
+                if want == "any" OR base_type(it[t]) == want:
                     ok = TRUE
             if NOT ok:
                 return FALSE
@@ -922,10 +1013,16 @@ func literal_ok(dict st, dict e, str spec) -> bool:
         if e[k] != "dict":
             return FALSE
         list prs = e[pairs]
+        str want_key = targs[0]
+        str want_val = ""
+        if len(targs) == 2:
+            want_val = base_type(targs[1])
         for pd0 in prs:
             dict pd = pd0
+            if pd[ktype] != want_key:
+                return FALSE
             dict pv = pd[value]
-            if pv[t] != targs[1]:
+            if want_val != "" AND want_val != "any" AND base_type(pv[t]) != want_val:
                 return FALSE
         return TRUE
     return FALSE
@@ -969,6 +1066,74 @@ func mangle_func(dict st, str name) -> str:
     dict fnames = st[fnames]
     fnames.add(name, lua)
     return lua
+
+# Имена внутри namespace хранятся с префиксом "ns.".
+func decl_key(dict st, str name) -> str:
+    str pref = st[ns_prefix]
+    if pref == "":
+        return name
+    return cat([pref, name])
+
+func read_key(dict st, str name) -> str:
+    str pref = st[ns_read_prefix]
+    if pref == "":
+        return name
+    return cat([pref, name])
+
+func is_declared_name(dict st, str name) -> bool:
+    dict dns = st[names]
+    if dns.contains(name):
+        return TRUE
+    dict dfs = st[funcs]
+    if dfs.contains(name):
+        return TRUE
+    dict dvs = st[vars]
+    if dvs.contains(name):
+        return TRUE
+    dict dgs = st[gvars]
+    if dgs.contains(name):
+        return TRUE
+    return FALSE
+
+# Читает имя, допуская краткую форму внутри namespace и ns.name снаружи.
+func consume_name(dict st, str what) -> dict:
+    dict nt = expect_tok(st, "name", "", what)
+    if NOT (st[err] is NONE):
+        return {}
+    str nm = nt[value]
+    str key = read_key(st, nm)
+    if is_declared_name(st, key) AND NOT tok_is(tk(st), "op", "."):
+        return {name: key, tok: nt}
+    if tok_is(tk(st), "op", "."):
+        dict dt = advance(st)
+        dict mt = tk(st)
+        if mt[type] == "name":
+            str cand = cat([nm, ".", mt[value]])
+            if is_declared_name(st, cand):
+                advance(st)
+                return {name: cand, tok: nt}
+        st.add("pos", st[pos] - 1)
+    return {name: nm, tok: nt}
+
+func name_assign_op(dict st) -> str:
+    dict n1 = token_at(st, st[pos] + 1)
+    if n1[type] != "op":
+        return ""
+    if n1[value] == "=" OR is_compound(n1[value]):
+        return n1[value]
+    if n1[value] != ".":
+        return ""
+    dict n2 = token_at(st, st[pos] + 2)
+    if n2[type] != "name":
+        return ""
+    dict n0 = token_at(st, st[pos])
+    str cand = cat([n0[value], ".", n2[value]])
+    if NOT is_declared_name(st, cand):
+        return ""
+    dict n3 = token_at(st, st[pos] + 3)
+    if n3[type] == "op" AND (n3[value] == "=" OR is_compound(n3[value])):
+        return n3[value]
+    return ""
 
 func e_nullable(dict e) -> bool:
     if e.contains("nullable"):
@@ -1092,7 +1257,7 @@ func parse_expr(dict st, flint min_bp) -> dict:
             dict cma2 = cmargs[cmi]
             dict cmp = cmparams[cmi]
             cmpt.add(cmp[type])
-            if NOT assignable(cma2[t], cmp[type]):
+            if NOT coercion_ok(cma2, cmp[type]):
                 fail(st, {line: cma2[line], col: cma2[col]}, "TYPE_ERROR", cat(["argument ", str(cmi + 1), " of '", cmn, "' to be ", cmp[type]]), cma2[t])
                 return {}
             cmi += 1
@@ -1200,11 +1365,15 @@ func parse_expr(dict st, flint min_bp) -> dict:
             return {}
         ptok = tpl
     elif ty == "name":
-        str fn = t[value]
+        dict rt = consume_name(st, "name")
+        if NOT (st[err] is NONE):
+            return {}
+        str fn = rt[name]
+        t = rt[tok]
         if is_model_type(st, fn):
             fail(st, t, "TYPE_ERROR", "a value, not a model name", cat(["model '", fn, "'"]))
             return {}
-        if peek_value(st) == "(":
+        if tk(st)[type] == "op" AND tk(st)[value] == "(":
             dict funcs = st[funcs]
             if NOT funcs.contains(fn):
                 fail(st, t, "NAME_ERROR", "declared function", cat(["undeclared function '", fn, "'"]))
@@ -1213,7 +1382,6 @@ func parse_expr(dict st, flint min_bp) -> dict:
             if fi[inferring] AND fi[ret] is NONE:
                 fail(st, t, "TYPE_ERROR", "explicit '->' for recursion", cat(["'", fn, "' is called while its return type is inferred"]))
                 return {}
-            advance(st)
             expect_tok(st, "op", "(", "'('")
             list cargs = []
             if NOT tok_is(tk(st), "op", ")"):
@@ -1240,14 +1408,14 @@ func parse_expr(dict st, flint min_bp) -> dict:
                 dict pp = params[cai]
                 str pt = pp[type]
                 ptypes.add(pt)
-                if ca2[t] != "NONE" AND ca2[t] != "any" AND ca2[t] != pt:
+                if NOT coercion_ok(ca2, pt):
                     fail(st, {line: ca2[line], col: ca2[col]}, "TYPE_ERROR", cat(["argument ", str(cai + 1), " of '", fn, "' to be ", pt]), ca2[t])
                     return {}
                 cai += 1
             dict fnames = st[fnames]
             e = {k: "call_user", name: fn, lua: fnames.take(fn), args: cargs, ptypes: ptypes, t: fi[ret], nullable: fi[ret_nullable], line: t[line], col: t[col]}
         else:
-            str vn = t[value]
+            str vn = fn
             dict vars = st[vars]
             bool is_local = vars.contains(vn)
             dict gv = st[gvars]
@@ -1268,7 +1436,6 @@ func parse_expr(dict st, flint min_bp) -> dict:
                 else:
                     fail(st, t, "NAME_ERROR", "declared name", cat(["undeclared '", vn, "'"]))
                     return {}
-            advance(st)
             dict names = st[names]
             bool nl = FALSE
             str vt = ""
@@ -1327,6 +1494,7 @@ func parse_expr(dict st, flint min_bp) -> dict:
             while TRUE:
                 dict dkt = tk(st)
                 str dkey = ""
+                str dkty = "str"
                 if dkt[type] == "name":
                     advance(st)
                     dkey = dkt[value]
@@ -1335,14 +1503,18 @@ func parse_expr(dict st, flint min_bp) -> dict:
                     advance(st)
                     if NOT (st[err] is NONE):
                         return {}
+                elif dkt[type] == "number":
+                    advance(st)
+                    dkey = dkt[value]
+                    dkty = "flint"
                 else:
-                    fail(st, dkt, "TYPE_ERROR", "dict dkey as bare name or string literal", describe_tok(dkt))
+                    fail(st, dkt, "TYPE_ERROR", "dict key as name, string or number", describe_tok(dkt))
                     return {}
                 expect_tok(st, "op", ":", "':'")
                 dict dval = parse_expr(st, 0)
                 if NOT (st[err] is NONE):
                     return {}
-                pairs.add({key: dkey, value: dval})
+                pairs.add({key: dkey, ktype: dkty, value: dval})
                 if tok_is(tk(st), "op", ","):
                     advance(st)
                 else:
@@ -1417,27 +1589,26 @@ func parse_expr(dict st, flint min_bp) -> dict:
             if base_type(bt) == "dict":
                 dict pkt = tk(st)
                 str pkey = ""
+                str pkty = "str"
                 if pkt[type] == "name":
                     advance(st)
                     pkey = pkt[value]
                 elif pkt[type] == "string":
+                    pkey = plain_string_of(st, pkt)
                     advance(st)
-                    list prawk = pkt[parts]
-                    list pbuf = []
-                    for pp0 in prawk:
-                        dict ppd = pp0
-                        if ppd[kind] != "text":
-                            fail(st, pkt, "TYPE_ERROR", "plain string pkey", "interpolated string")
-                            return {}
-                        pbuf.add(ppd[value])
-                    pkey = pbuf.join("")
+                    if NOT (st[err] is NONE):
+                        return {}
+                elif pkt[type] == "number":
+                    advance(st)
+                    pkey = pkt[value]
+                    pkty = "flint"
                 else:
-                    fail(st, pkt, "TYPE_ERROR", "dict pkey as bare name or string literal", describe_tok(pkt))
+                    fail(st, pkt, "TYPE_ERROR", "dict key as name, string or number", describe_tok(pkt))
                     return {}
                 expect_tok(st, "op", "]", "']'")
                 if NOT (st[err] is NONE):
                     return {}
-                e = {k: "dget", base: e, key: pkey, t: "any", nullable: TRUE, line: nt[line], col: nt[col]}
+                e = {k: "dget", base: e, key: pkey, ktype: pkty, t: "any", nullable: TRUE, line: nt[line], col: nt[col]}
             else:
                 str bbt = base_type(bt)
                 if bbt != "str" AND bbt != "list" AND bbt != "froz" AND bt != "NONE" AND bt != "any":
@@ -1556,7 +1727,7 @@ func parse_expr(dict st, flint min_bp) -> dict:
                         dict mma = margs[mai]
                         dict mmp = mparams[mai]
                         mpt.add(mmp[type])
-                        if NOT assignable(mma[t], mmp[type]):
+                        if NOT coercion_ok(mma, mmp[type]):
                             fail(st, {line: mma[line], col: mma[col]}, "TYPE_ERROR", cat(["argument ", str(mai + 1), " of '", mname, "' to be ", mmp[type]]), mma[t])
                             return {}
                         mai += 1
@@ -1900,17 +2071,18 @@ func resolve_write(dict st, dict tok, str n) -> dict:
 # объявления и для строки внутри блока типов.
 func parse_typed_decl(dict st, str dty, dict dname_tok) -> dict:
     str dname = dname_tok[value]
+    str dkey = decl_key(st, dname)
     if is_reserved(dname):
         fail(st, dname_tok, "NAME_ERROR", "free name", cat(["reserved '", dname, "'"]))
         return {}
     dict dvars = st[vars]
     dict dfuncs = st[funcs]
-    if dvars.contains(dname) OR dfuncs.contains(dname):
+    if dvars.contains(dkey) OR dfuncs.contains(dkey):
         fail(st, dname_tok, "REDECLARE_ERROR", "unique name", cat(["name '", dname, "' is already declared"]))
         return {}
     if st[in_func]:
         dict dg = st[gvars]
-        if dg.contains(dname):
+        if dg.contains(dkey):
             fail(st, dname_tok, "REDECLARE_ERROR", "local name", cat(["global '", dname, "' is already declared"]))
             return {}
     dict dctx = st[model_ctx]
@@ -1983,7 +2155,7 @@ func parse_typed_decl(dict st, str dty, dict dname_tok) -> dict:
                     else:
                         fail(st, iat, "NAME_ERROR", cat(["field or construct parameter of '", dty, "'"]), cat(["unknown '", ian, "'"]))
                         return {}
-                if NOT assignable(iav[t], iwant):
+                if NOT coercion_ok(iav, iwant):
                     fail(st, {line: iav[line], col: iav[col]}, "TYPE_ERROR", cat(["init argument '", ian, "': type ", iwant]), iav[t])
                     return {}
                 iargs.add({name: ian, expr: iav, type: iwant})
@@ -2007,29 +2179,29 @@ func parse_typed_decl(dict st, str dty, dict dname_tok) -> dict:
         dexpr = parse_expr(st, 0)
         if NOT (st[err] is NONE):
             return {}
-        if NOT assignable(dexpr[t], dty):
+        if NOT coercion_ok(dexpr, dty):
             bool litok = FALSE
             if is_typed_spec(dty) AND dexpr[t] != "NONE":
                 litok = literal_ok(st, dexpr, dty)
             if NOT litok:
                 fail(st, {line: dexpr[line], col: dexpr[col]}, "TYPE_ERROR", cat(["declaration of '", dname, "': type ", dty]), dexpr[t])
                 return {}
-    str dlua = mangle_var(st, dname)
-    dvars.add(dname, dty)
+    str dlua = mangle_var(st, dkey)
+    dvars.add(dkey, dty)
     # Любое объявление вне функции — глобальная («верх файла»).
     # Переприсвоить её можно только в функции или цикле, не в условии.
     if NOT st[in_func]:
         dict dtg = st[gvars]
-        dtg.add(dname, dty)
+        dtg.add(dkey, dty)
     dict dnl = st[nullable]
     if dexpr[t] == "NONE" OR e_nullable(dexpr):
-        dnl.add(dname, TRUE)
+        dnl.add(dkey, TRUE)
     else:
-        dnl.remove(dname)
+        dnl.remove(dkey)
     if st[block_depth] > 0:
         dict dmu = st[maybe_unset]
-        dmu.add(dname, TRUE)
-    return {k: "decl", type: dty, name: dname, lua: dlua, expr: dexpr, line: dname_tok[line], col: dname_tok[col]}
+        dmu.add(dkey, TRUE)
+    return {k: "decl", type: dty, name: dkey, short_name: dname, lua: dlua, expr: dexpr, line: dname_tok[line], col: dname_tok[col]}
 
 func snapshot_parser(dict st) -> dict:
     return {vars: st[vars], nullable: st[nullable], maybe_unset: st[maybe_unset], for_names: st[for_names], gvars: st[gvars], gnullable: st[gnullable], gmaybe: st[gmaybe], loop_depth: st[loop_depth], cond_depth: st[cond_depth], try_depth: st[try_depth], try_loop_base: st[try_loop_base], in_func: st[in_func], func_ret: st[func_ret], func_returns: st[func_returns], model_ctx: st[model_ctx]}
@@ -2074,7 +2246,7 @@ func parse_model_field_decl(dict st, dict m) -> dict:
     st.add("model_ctx", sv)
     if NOT (st[err] is NONE):
         return {}
-    if NOT assignable(mfexpr[t], mfty):
+    if NOT coercion_ok(mfexpr, mfty):
         fail(st, {line: mfexpr[line], col: mfexpr[col]}, "TYPE_ERROR", cat(["field '", mfname, "': type ", mfty]), mfexpr[t])
         return {}
     mf.add(mfname, mfty)
@@ -2204,7 +2376,7 @@ func finish_method(dict st, dict info, list body, str declared, bool has_ret, li
         if rr[empty] OR rr[type] == "NONE" OR e_nullable(rr):
             nullable = TRUE
         elif has_ret:
-            if rr[type] != declared AND rr[type] != "any":
+            if NOT rr[empty] AND rr[type] != "NONE" AND NOT coercion_ok(rr[expr], declared):
                 fail(st, rr, "TYPE_ERROR", cat(["return type ", declared]), rr[type])
                 return:
         else:
@@ -2324,6 +2496,311 @@ func parse_trigger_cats(dict st, dict zcats, bool zhas_any) -> dict:
         hinfo.add("any", TRUE)
     return hinfo
 
+# Разбор func разбит на хелперы: parse_block вплотную подошёл к лимиту
+# LuaJIT в 200 локальных переменных. Ни один хелпер не вызывает parse_block,
+# поэтому mutual recursion не возникает.
+func parse_func_head(dict st) -> dict:
+    dict funtok = advance(st)
+    if st[in_func] OR st[block_depth] > 0:
+        fail(st, funtok, "SYNTAX_ERROR", "function at top level", "nested function")
+        return {}
+    dict fntok = expect_tok(st, "name", "", "function name")
+    if NOT (st[err] is NONE):
+        return {}
+    str fn_name = fntok[value]
+    str fn_key = decl_key(st, fn_name)
+    if NOT is_func_name_free(fn_name):
+        fail(st, fntok, "NAME_ERROR", "free name", cat(["reserved '", fn_name, "'"]))
+        return {}
+    if is_const_name(fn_name):
+        fail(st, fntok, "CONST_ERROR", "function name", cat(["constant '", fn_name, "'"]))
+        return {}
+    dict gvars = st[vars]
+    dict gfuncs = st[funcs]
+    if gfuncs.contains(fn_key) OR gvars.contains(fn_key):
+        fail(st, fntok, "REDECLARE_ERROR", "unique name", cat(["name '", fn_name, "' is already declared"]))
+        return {}
+    return {tok: funtok, name: fn_name, key: fn_key}
+
+func parse_func_params(dict st) -> list:
+    list params = []
+    expect_tok(st, "op", "(", "'('")
+    if NOT (st[err] is NONE):
+        return params
+    if NOT tok_is(tk(st), "op", ")"):
+        while TRUE:
+            dict pty_tok = tk(st)
+            str pty = parse_type_name(st)
+            if NOT (st[err] is NONE):
+                return params
+            if pty == "NONE":
+                fail(st, pty_tok, "TYPE_ERROR", "parameter type", "NONE")
+                return params
+            dict pn = expect_tok(st, "name", "", "parameter name")
+            if NOT (st[err] is NONE):
+                return params
+            str pnm = pn[value]
+            if is_reserved(pnm):
+                fail(st, pn, "NAME_ERROR", "free name", cat(["reserved '", pnm, "'"]))
+                return params
+            dict pgv = st[vars]
+            if pgv.contains(pnm):
+                fail(st, pn, "REDECLARE_ERROR", "parameter name", cat(["global '", pnm, "' is already declared"]))
+                return params
+            flint di = 0
+            while di < len(params):
+                dict pp0 = params[di]
+                if pp0[name] == pnm:
+                    fail(st, pn, "REDECLARE_ERROR", "unique parameter name", cat(["duplicate '", pnm, "'"]))
+                    return params
+                di += 1
+            params.add({name: pnm, type: pty, line: pn[line], col: pn[col]})
+            if tok_is(tk(st), "op", ","):
+                advance(st)
+            else:
+                break
+    expect_tok(st, "op", ")", "')'")
+    return params
+
+func enter_func_scope(dict st) -> dict:
+    dict sv = {vars: st[vars], nullable: st[nullable], maybe: st[maybe_unset], fors: st[for_names], gvars: st[gvars], gnullable: st[gnullable], gmaybe: st[gmaybe], loop: st[loop_depth], in_func: st[in_func], ret: st[func_ret], returns: st[func_returns]}
+    st.add("gvars", st[vars])
+    st.add("gnullable", st[nullable])
+    st.add("gmaybe", st[maybe_unset])
+    st.add("vars", {})
+    st.add("nullable", {})
+    st.add("maybe_unset", {})
+    st.add("for_names", {})
+    st.add("loop_depth", 0)
+    st.add("in_func", TRUE)
+    st.add("func_ret", "NONE")
+    st.add("func_returns", [])
+    return sv
+
+func leave_func_scope(dict st, dict sv):
+    st.add("vars", sv[vars])
+    st.add("nullable", sv[nullable])
+    st.add("maybe_unset", sv[maybe])
+    st.add("for_names", sv[fors])
+    st.add("gvars", sv[gvars])
+    st.add("gnullable", sv[gnullable])
+    st.add("gmaybe", sv[gmaybe])
+    st.add("loop_depth", sv[loop])
+    st.add("in_func", sv[in_func])
+    st.add("func_ret", sv[ret])
+    st.add("func_returns", sv[returns])
+
+func bind_func_params(dict st, list params):
+    flint pj = 0
+    while pj < len(params):
+        dict pj_p = params[pj]
+        pj_p.add("lua", mangle_var(st, pj_p[name]))
+        dict nv = st[vars]
+        nv.add(pj_p[name], pj_p[type])
+        pj += 1
+
+func finish_func(dict st, dict funtok, str fn_name, dict fninfo, list params, str flua, str fret, bool fhas_ret, list fnbody, bool exported, list frets) -> dict:
+    bool fallthrough = TRUE
+    if len(fnbody) > 0:
+        dict last_stmt = fnbody[len(fnbody) - 1]
+        if last_stmt[k] == "return":
+            fallthrough = FALSE
+    bool fnullable = fallthrough
+    str seen = ""
+    flint ri = 0
+    while ri < len(frets):
+        dict rr = frets[ri]
+        if rr[empty] OR rr[type] == "NONE" OR e_nullable(rr):
+            fnullable = TRUE
+        elif fhas_ret:
+            if NOT rr[empty] AND rr[type] != "NONE" AND NOT coercion_ok(rr[expr], fret):
+                fail(st, rr, "TYPE_ERROR", cat(["return type ", fret]), rr[type])
+                return {}
+        else:
+            if seen != "" AND seen != rr[type]:
+                fail(st, rr, "TYPE_ERROR", cat(["all returns of '", fn_name, "' to have one type"]), cat([seen, " and ", rr[type]]))
+                return {}
+            seen = rr[type]
+        ri += 1
+    str final_ret = fret
+    if NOT fhas_ret:
+        final_ret = seen
+        if final_ret == "":
+            final_ret = "NONE"
+    fninfo.add("ret", final_ret)
+    fninfo.add("ret_nullable", fnullable)
+    fninfo.add("inferring", FALSE)
+    dict fnode = {k: "func", name: fn_name, lua: flua, params: params, ret: final_ret, body: fnbody, block_stmt: TRUE, line: funtok[line], col: funtok[col]}
+    if exported:
+        fnode.add("exported", TRUE)
+    return fnode
+
+func prepare_func(dict st, bool exported) -> dict:
+    dict fh = parse_func_head(st)
+    if NOT (st[err] is NONE):
+        return {}
+    dict funtok = fh[tok]
+    str fn_name = fh[name]
+    str fn_key = fh[key]
+    list params = parse_func_params(st)
+    if NOT (st[err] is NONE):
+        return {}
+    str fret = "NONE"
+    bool fhas_ret = FALSE
+    if tok_is(tk(st), "op", "->"):
+        advance(st)
+        dict rtok = tk(st)
+        fret = parse_type_name(st)
+        if NOT (st[err] is NONE):
+            return {}
+        if fret == "NONE":
+            fail(st, rtok, "SYNTAX_ERROR", "return type (omit '->' for NONE)", "NONE")
+            return {}
+        fhas_ret = TRUE
+    expect_tok(st, "op", ":", "':'")
+    if NOT (st[err] is NONE):
+        return {}
+    dict fninfo = {params: params, ret: NONE, ret_nullable: FALSE, inferring: TRUE}
+    if fhas_ret:
+        fninfo.add("ret", fret)
+    dict gfuncs = st[funcs]
+    gfuncs.add(fn_key, fninfo)
+    str flua = mangle_func(st, fn_key)
+    return {funtok: funtok, name: fn_name, key: fn_key, params: params, fret: fret, has: fhas_ret, info: fninfo, lua: flua}
+
+func begin_func_body(dict st, dict prep):
+    prep.add("prefix", st[ns_prefix])
+    st.add("ns_prefix", "")
+    dict fsv = enter_func_scope(st)
+    st.add("func_ret", prep[fret])
+    bind_func_params(st, prep[params])
+    prep.add("scope", fsv)
+
+func complete_func(dict st, dict prep, list fnbody, bool exported) -> dict:
+    list frets = st[func_returns]
+    st.add("ns_prefix", prep[prefix])
+    leave_func_scope(st, prep[scope])
+    dict fnode = finish_func(st, prep[funtok], prep[key], prep[info], prep[params], prep[lua], prep[fret], prep[has], fnbody, exported, frets)
+    if NOT (st[err] is NONE):
+        return {}
+    if exported:
+        dict fexp = st[exports]
+        fexp.add(prep[key], "func")
+        st.add("exports", fexp)
+    return fnode
+
+# ---------- модули: разбор импортов до основного парсера ----------
+
+func dict_copy(dict src) -> dict:
+    dict out = {}
+    for ck, cv in src:
+        out.add(ck, cv)
+    return out
+
+func is_import_kw(str w) -> bool:
+    return w == "import_file" OR w == "from_file" OR w == "import_lib" OR w == "from_lib"
+
+# Читает синтаксис импорта, не загружая файл. Возвращает start/tok/kind/path/names.
+func parse_import_syntax(dict st) -> dict:
+    flint start = st[pos]
+    dict kwtok = advance(st)
+    str kind = kwtok[value]
+    dict ptok = expect_tok(st, "string", "", "module path")
+    if NOT (st[err] is NONE):
+        return {}
+    str mpath = plain_string_of(st, ptok)
+    if NOT (st[err] is NONE):
+        return {}
+    list names = []
+    if kind == "from_file" OR kind == "from_lib":
+        if NOT tok_is(tk(st), "name", "import"):
+            fail(st, tk(st), "SYNTAX_ERROR", "'import' after module path", describe_tok(tk(st)))
+            return {}
+        advance(st)
+        dict nt = expect_tok(st, "name", "", "imported name")
+        if NOT (st[err] is NONE):
+            return {}
+        names.add(nt)
+        while tok_is(tk(st), "op", ","):
+            advance(st)
+            dict nt2 = expect_tok(st, "name", "", "imported name")
+            if NOT (st[err] is NONE):
+                return {}
+            names.add(nt2)
+    return {start: start, tok: kwtok, kind: kind, path: mpath, names: names}
+
+func module_full_path(dict st, str kind, str mpath, dict tok) -> str:
+    if kind == "import_lib" OR kind == "from_lib":
+        str short = mpath
+        if len(short) >= 4 AND short[..4] == "std/":
+            short = short[4..len(short)]
+        return cat([st[self_dir], "/stdlib/", short, ".axi"])
+    return cat([dirname(st[path]), "/", mpath])
+
+func module_short_name(str mpath) -> str:
+    flint i = len(mpath)
+    while i > 0:
+        if mpath[i - 1] == "/":
+            return mpath[i..len(mpath)]
+        i -= 1
+    return mpath
+
+func bind_export(dict st, dict md, dict nt):
+    str name = nt[value]
+    str target = name
+    if nt.contains("bind_as"):
+        target = nt[bind_as]
+    dict ex = md[exports]
+    if NOT ex.contains(name):
+        fail(st, nt, "NAME_ERROR", "exported name", cat(["module does not export '", name, "'"]))
+        return:
+    dict bound = md[bound]
+    if bound.contains(name):
+        return:
+    dict tvars = st[vars]
+    dict tfuncs = st[funcs]
+    if tvars.contains(target) OR tfuncs.contains(target):
+        fail(st, nt, "REDECLARE_ERROR", "unique import name", cat(["name '", target, "' is already declared"]))
+        return:
+    str kind = ex.take(name)
+    if kind == "func":
+        dict pf = md[funcs]
+        dict pfn = md[fnames]
+        if NOT pf.contains(name):
+            fail(st, nt, "NAME_ERROR", "exported function", name)
+            return:
+        tfuncs.add(target, pf.take(name))
+        dict tfn = st[fnames]
+        tfn.add(target, pfn.take(name))
+    else:
+        dict pv = md[vars]
+        dict pn = md[names]
+        if NOT pv.contains(name):
+            fail(st, nt, "NAME_ERROR", "exported variable", name)
+            return:
+        tvars.add(target, pv.take(name))
+        dict tn = st[names]
+        tn.add(target, pn.take(name))
+        dict pnl = md[nullable]
+        if pnl.contains(name):
+            dict tnl = st[nullable]
+            tnl.add(target, TRUE)
+        dict pgv = md[gvars]
+        if pgv.contains(name):
+            dict tgv = st[gvars]
+            tgv.add(target, pgv.take(name))
+        dict pgn = md[gnullable]
+        if pgn.contains(name):
+            dict tgn = st[gnullable]
+            tgn.add(target, TRUE)
+        dict pgm = md[gmaybe]
+        if pgm.contains(name):
+            dict tgm = st[gmaybe]
+            tgm.add(target, TRUE)
+    bound.add(name, TRUE)
+    st.add("vcounter", md[vcounter])
+    st.add("fcounter", md[fcounter])
+
 func parse_block(dict st, bool top) -> list:
     list stmts = []
     if NOT top:
@@ -2357,6 +2834,7 @@ func parse_block(dict st, bool top) -> list:
             dict node = {}
             bool block_stmt = FALSE
             bool decl_block = FALSE
+            bool exported = top
             if stmt_is_decl_block(st):
                 dict dbtok = advance(st)
                 str dbty = dbtok[value]
@@ -2406,6 +2884,99 @@ func parse_block(dict st, bool top) -> list:
                 node = parse_typed_decl(st, dty, dname_tok)
                 if NOT (st[err] is NONE):
                     return stmts
+                if exported:
+                    node.add("exported", TRUE)
+                    dict dexp = st[exports]
+                    dexp.add(node[name], "var")
+                    st.add("exports", dexp)
+            elif t[type] == "kw" AND is_import_kw(t[value]):
+                if st[in_func] OR st[block_depth] > 0:
+                    fail(st, t, "SYNTAX_ERROR", "import at top level", "nested import")
+                    return stmts
+                dict req = parse_import_syntax(st)
+                if NOT (st[err] is NONE):
+                    return stmts
+                str bkey = cat([st[path], ":", str(req[start])])
+                list impbody = []
+                dict ib = st[import_bodies]
+                if ib.contains(bkey):
+                    impbody = ib.take(bkey)
+                dict itok = req[tok]
+                node = {k: "import", body: impbody, line: itok[line], col: itok[col]}
+            elif t[type] == "kw" AND t[value] == "namespace":
+                if st[in_func] OR st[block_depth] > 0 OR st[ns_prefix] != "":
+                    fail(st, t, "SCOPE_ERROR", "namespace at top level", "nested namespace")
+                    return stmts
+                dict ntok = advance(st)
+                dict nnt = expect_tok(st, "name", "", "namespace name")
+                if NOT (st[err] is NONE):
+                    return stmts
+                str nsname = nnt[value]
+                if is_reserved(nsname) OR is_const_name(nsname):
+                    fail(st, nnt, "NAME_ERROR", "free namespace name", cat(["reserved '", nsname, "'"]))
+                    return stmts
+                expect_tok(st, "op", ":", "':'")
+                if NOT (st[err] is NONE):
+                    return stmts
+                expect_tok(st, "newline", "", "end of line after ':'")
+                expect_tok(st, "indent", "", "indented namespace block")
+                if NOT (st[err] is NONE):
+                    return stmts
+                str oldpref = st[ns_prefix]
+                str oldread = st[ns_read_prefix]
+                st.add("ns_prefix", cat([nsname, "."]))
+                st.add("ns_read_prefix", cat([nsname, "."]))
+                list nsbody = []
+                bool nsgoing = TRUE
+                while nsgoing AND (st[err] is NONE):
+                    dict nt = tk(st)
+                    if nt[type] == "dedent" OR nt[type] == "eof":
+                        nsgoing = FALSE
+                    elif nt[type] == "newline":
+                        advance(st)
+                    else:
+                        bool nexp = TRUE
+                        dict nn = {}
+                        if stmt_is_decl(st):
+                            str ndty = parse_type_name(st)
+                            if NOT (st[err] is NONE):
+                                break
+                            dict dnnt = expect_tok(st, "name", "", "variable name")
+                            if NOT (st[err] is NONE):
+                                break
+                            nn = parse_typed_decl(st, ndty, dnnt)
+                            if nexp:
+                                nn.add("exported", TRUE)
+                                dict nexp2 = st[exports]
+                                nexp2.add(nn[name], "var")
+                                st.add("exports", nexp2)
+                            dict nnxt = tk(st)
+                            if nnxt[type] == "newline":
+                                advance(st)
+                            elif nnxt[type] != "dedent":
+                                fail(st, nnxt, "SYNTAX_ERROR", "end of line", describe_tok(nnxt))
+                                break
+                        elif tok_is(tk(st), "kw", "func"):
+                            dict nprep = prepare_func(st, nexp)
+                            if NOT (st[err] is NONE):
+                                break
+                            begin_func_body(st, nprep)
+                            list nfb = parse_block(st, FALSE)
+                            nn = complete_func(st, nprep, nfb, nexp)
+                        else:
+                            fail(st, tk(st), "SYNTAX_ERROR", "func or declaration inside namespace", describe_tok(tk(st)))
+                            break
+                        if NOT (st[err] is NONE):
+                            break
+                        nsbody.add(nn)
+                if tk(st)[type] == "dedent":
+                    advance(st)
+                st.add("ns_prefix", oldpref)
+                st.add("ns_read_prefix", oldread)
+                if NOT (st[err] is NONE):
+                    return stmts
+                node = {k: "namespace", name: nsname, body: nsbody, block_stmt: TRUE, line: ntok[line], col: ntok[col]}
+                block_stmt = TRUE
             elif t[type] == "kw" AND t[value] == "panic":
                 node = parse_panic(st)
                 if NOT (st[err] is NONE):
@@ -2628,147 +3199,14 @@ func parse_block(dict st, bool top) -> list:
                     node = ftnode
                     block_stmt = TRUE
             elif t[type] == "kw" AND t[value] == "func":
-                dict funtok = advance(st)
-                if st[in_func] OR st[block_depth] > 0:
-                    fail(st, funtok, "SYNTAX_ERROR", "function at top level", "nested function")
+                dict prep = prepare_func(st, exported)
+                if NOT (st[err] is NONE):
                     return stmts
-                dict fntok = expect_tok(st, "name", "", "function name")
-                str fn_name = fntok[value]
-                if is_reserved(fn_name):
-                    fail(st, fntok, "NAME_ERROR", "free name", cat(["reserved '", fn_name, "'"]))
-                    return stmts
-                if is_const_name(fn_name):
-                    fail(st, fntok, "CONST_ERROR", "function name", cat(["constant '", fn_name, "'"]))
-                    return stmts
-                dict gvars = st[vars]
-                dict gfuncs = st[funcs]
-                if gfuncs.contains(fn_name) OR gvars.contains(fn_name):
-                    fail(st, fntok, "REDECLARE_ERROR", "unique name", cat(["name '", fn_name, "' is already declared"]))
-                    return stmts
-                expect_tok(st, "op", "(", "'('")
-                list params = []
-                if NOT tok_is(tk(st), "op", ")"):
-                    while TRUE:
-                        dict pty_tok = tk(st)
-                        str pty = parse_type_name(st)
-                        if NOT (st[err] is NONE):
-                            return stmts
-                        if pty == "NONE":
-                            fail(st, pty_tok, "TYPE_ERROR", "parameter type", "NONE")
-                            return stmts
-                        dict pn = expect_tok(st, "name", "", "parameter name")
-                        str pnm = pn[value]
-                        if is_reserved(pnm):
-                            fail(st, pn, "NAME_ERROR", "free name", cat(["reserved '", pnm, "'"]))
-                            return stmts
-                        dict pgv = st[vars]
-                        if pgv.contains(pnm):
-                            fail(st, pn, "REDECLARE_ERROR", "parameter name", cat(["global '", pnm, "' is already declared"]))
-                            return stmts
-                        flint di = 0
-                        while di < len(params):
-                            dict pp0 = params[di]
-                            if pp0[name] == pnm:
-                                fail(st, pn, "REDECLARE_ERROR", "unique parameter name", cat(["duplicate '", pnm, "'"]))
-                                return stmts
-                            di += 1
-                        params.add({name: pnm, type: pty, line: pn[line], col: pn[col]})
-                        if tok_is(tk(st), "op", ","):
-                            advance(st)
-                        else:
-                            break
-                expect_tok(st, "op", ")", "')'")
-                str fret = "NONE"
-                bool fhas_ret = FALSE
-                if tok_is(tk(st), "op", "->"):
-                    advance(st)
-                    dict rtok = tk(st)
-                    fret = parse_type_name(st)
-                    if NOT (st[err] is NONE):
-                        return stmts
-                    if fret == "NONE":
-                        fail(st, rtok, "SYNTAX_ERROR", "return type (omit '->' for NONE)", "NONE")
-                        return stmts
-                    fhas_ret = TRUE
-                expect_tok(st, "op", ":", "':'")
-                dict fninfo = {params: params, ret: NONE, ret_nullable: FALSE, inferring: TRUE}
-                if fhas_ret:
-                    fninfo.add("ret", fret)
-                gfuncs.add(fn_name, fninfo)
-                str flua = mangle_func(st, fn_name)
-                dict sv_vars = st[vars]
-                dict sv_nullable = st[nullable]
-                dict sv_maybe = st[maybe_unset]
-                dict sv_for = st[for_names]
-                dict sv_gvars = st[gvars]
-                dict sv_gnullable = st[gnullable]
-                dict sv_gmaybe = st[gmaybe]
-                flint sv_loop = st[loop_depth]
-                bool sv_in = st[in_func]
-                str sv_ret = st[func_ret]
-                list sv_returns = st[func_returns]
-                st.add("gvars", st[vars])
-                st.add("gnullable", st[nullable])
-                st.add("gmaybe", st[maybe_unset])
-                st.add("vars", {})
-                st.add("nullable", {})
-                st.add("maybe_unset", {})
-                st.add("for_names", {})
-                st.add("loop_depth", 0)
-                st.add("in_func", TRUE)
-                st.add("func_ret", fret)
-                st.add("func_returns", [])
-                flint pj = 0
-                while pj < len(params):
-                    dict pj_p = params[pj]
-                    pj_p.add("lua", mangle_var(st, pj_p[name]))
-                    dict nv = st[vars]
-                    nv.add(pj_p[name], pj_p[type])
-                    pj += 1
+                begin_func_body(st, prep)
                 list fnbody = parse_block(st, FALSE)
-                list frets = st[func_returns]
-                st.add("vars", sv_vars)
-                st.add("nullable", sv_nullable)
-                st.add("maybe_unset", sv_maybe)
-                st.add("for_names", sv_for)
-                st.add("gvars", sv_gvars)
-                st.add("gnullable", sv_gnullable)
-                st.add("gmaybe", sv_gmaybe)
-                st.add("loop_depth", sv_loop)
-                st.add("in_func", sv_in)
-                st.add("func_ret", sv_ret)
-                st.add("func_returns", sv_returns)
-                bool fallthrough = TRUE
-                if len(fnbody) > 0:
-                    dict last_stmt = fnbody[len(fnbody) - 1]
-                    if last_stmt[k] == "return":
-                        fallthrough = FALSE
-                bool fnullable = fallthrough
-                str seen = ""
-                flint ri = 0
-                while ri < len(frets):
-                    dict rr = frets[ri]
-                    if rr[empty] OR rr[type] == "NONE" OR e_nullable(rr):
-                        fnullable = TRUE
-                    elif fhas_ret:
-                        if rr[type] != fret AND rr[type] != "any":
-                            fail(st, rr, "TYPE_ERROR", cat(["return type ", fret]), rr[type])
-                            return stmts
-                    else:
-                        if seen != "" AND seen != rr[type]:
-                            fail(st, rr, "TYPE_ERROR", cat(["all returns of '", fn_name, "' to have one type"]), cat([seen, " and ", rr[type]]))
-                            return stmts
-                        seen = rr[type]
-                    ri += 1
-                str final_ret = fret
-                if NOT fhas_ret:
-                    final_ret = seen
-                    if final_ret == "":
-                        final_ret = "NONE"
-                fninfo.add("ret", final_ret)
-                fninfo.add("ret_nullable", fnullable)
-                fninfo.add("inferring", FALSE)
-                node = {k: "func", name: fn_name, lua: flua, params: params, ret: final_ret, body: fnbody, block_stmt: TRUE, line: funtok[line], col: funtok[col]}
+                node = complete_func(st, prep, fnbody, exported)
+                if NOT (st[err] is NONE):
+                    return stmts
                 block_stmt = TRUE
             elif t[type] == "kw" AND t[value] == "model":
                 dict mtok = advance(st)
@@ -2923,7 +3361,7 @@ func parse_block(dict st, bool top) -> list:
                     has_expr = TRUE
                 list cur_rets = st[func_returns]
                 if has_expr:
-                    cur_rets.add({empty: FALSE, type: rexpr[t], nullable: e_nullable(rexpr), line: rtok2[line], col: rtok2[col]})
+                    cur_rets.add({empty: FALSE, type: rexpr[t], nullable: e_nullable(rexpr), expr: rexpr, line: rtok2[line], col: rtok2[col]})
                     node = {k: "return", expr: rexpr, line: rtok2[line], col: rtok2[col]}
                 else:
                     cur_rets.add({empty: TRUE, type: "NONE", nullable: FALSE, line: rtok2[line], col: rtok2[col]})
@@ -2937,9 +3375,12 @@ func parse_block(dict st, bool top) -> list:
                     fail(st, btok, "SCOPE_ERROR", "'break' or 'continue' inside the loop that contains try", cat(["'", btok[value], "' across a try boundary"]))
                     return stmts
                 node = {k: btok[value], line: btok[line], col: btok[col]}
-            elif t[type] == "name" AND NOT is_template_func(t[value]) AND peek_value(st) == "=":
-                dict atok = advance(st)
-                str aname = atok[value]
+            elif t[type] == "name" AND NOT is_template_func(t[value]) AND name_assign_op(st) == "=":
+                dict an = consume_name(st, "variable name")
+                if NOT (st[err] is NONE):
+                    return stmts
+                dict atok = an[tok]
+                str aname = an[name]
                 dict aw = resolve_write(st, atok, aname)
                 if NOT (st[err] is NONE):
                     return stmts
@@ -2948,7 +3389,7 @@ func parse_block(dict st, bool top) -> list:
                 if NOT (st[err] is NONE):
                     return stmts
                 str avt = aw[type]
-                if NOT assignable(aexpr[t], avt):
+                if NOT coercion_ok(aexpr, avt):
                     fail(st, {line: aexpr[line], col: aexpr[col]}, "TYPE_ERROR", cat(["assignment to '", aname, "': type ", avt]), aexpr[t])
                     return stmts
                 dict anl = st[nullable]
@@ -2959,9 +3400,12 @@ func parse_block(dict st, bool top) -> list:
                 else:
                     anl.remove(aname)
                 node = {k: "assign", name: aname, lua: aw[lua], expr: aexpr, type: avt, line: atok[line], col: atok[col]}
-            elif t[type] == "name" AND NOT is_template_func(t[value]) AND is_compound(peek_value(st)):
-                dict ctok = advance(st)
-                str cname = ctok[value]
+            elif t[type] == "name" AND NOT is_template_func(t[value]) AND is_compound(name_assign_op(st)):
+                dict cn = consume_name(st, "variable name")
+                if NOT (st[err] is NONE):
+                    return stmts
+                dict ctok = cn[tok]
+                str cname = cn[name]
                 dict cw = resolve_write(st, ctok, cname)
                 if NOT (st[err] is NONE):
                     return stmts
@@ -3129,6 +3573,147 @@ func parse_block(dict st, bool top) -> list:
         st.add("block_depth", st[block_depth] - 1)
     return stmts
 
+# Загружает и разбирает один файл. Рекурсивен только сам в себя:
+# вложенные import разбираются этим же вызовом до основного parse_block.
+func process_source(dict st, str path, str src, bool fresh, bool capture_body) -> dict:
+    dict old = {toks: st[toks], pos: st[pos], path: st[path], source: st[source], err: st[err], vars: st[vars], nullable: st[nullable], maybe: st[maybe_unset], fors: st[for_names], gvars: st[gvars], gnullable: st[gnullable], gmaybe: st[gmaybe], funcs: st[funcs], names: st[names], fnames: st[fnames], exports: st[exports], models: st[models], vcounter: st[vcounter], fcounter: st[fcounter], block_depth: st[block_depth], loop_depth: st[loop_depth], cond_depth: st[cond_depth], in_func: st[in_func], func_ret: st[func_ret], func_returns: st[func_returns], model_ctx: st[model_ctx], try_id: st[try_id], try_depth: st[try_depth], try_loop_base: st[try_loop_base], ns_prefix: st[ns_prefix], ns_read_prefix: st[ns_read_prefix]}
+    if fresh:
+        st.add("ns_prefix", "")
+        st.add("ns_read_prefix", "")
+        st.add("vars", {})
+        st.add("nullable", {})
+        st.add("maybe_unset", {})
+        st.add("for_names", {})
+        st.add("gvars", {})
+        st.add("gnullable", {})
+        st.add("gmaybe", {})
+        st.add("funcs", {})
+        st.add("names", {})
+        st.add("fnames", {})
+        st.add("exports", {})
+        st.add("models", dict_copy(old[models]))
+        st.add("vcounter", old[vcounter])
+        st.add("fcounter", old[fcounter])
+        st.add("block_depth", 0)
+        st.add("loop_depth", 0)
+        st.add("cond_depth", 0)
+        st.add("in_func", FALSE)
+        st.add("func_ret", "NONE")
+        st.add("func_returns", [])
+        st.add("model_ctx", NONE)
+        st.add("err", NONE)
+    dict mlx = lex(src, path)
+    if NOT (mlx[err] is NONE):
+        dict e = mlx[err]
+        e.add("path", path)
+        e.add("source", src)
+        st.add("err", e)
+        if fresh:
+            for rk1, rv1 in old:
+                st.add(rk1, rv1)
+            st.add("err", e)
+        return {}
+    st.add("toks", mlx[tokens])
+    st.add("pos", 0)
+    st.add("path", path)
+    st.add("source", src)
+    if fresh:
+        add_prelude(st)
+    list stack = st[import_stack]
+    flint si = 0
+    while si < len(stack):
+        if stack[si] == path:
+            fail(st, tk(st), "REDECLARE_ERROR", "import without a cycle", path)
+            dict ce = st[err]
+            if fresh:
+                for rk2, rv2 in old:
+                    st.add(rk2, rv2)
+                st.add("err", ce)
+            return {}
+        si += 1
+    stack.add(path)
+    st.add("import_stack", stack)
+    flint i = 0
+    flint depth = 0
+    dict bodies = st[import_bodies]
+    while i < len(st[toks]) AND (st[err] is NONE):
+        dict it = st[toks][i]
+        flint nexti = i + 1
+        if it[type] == "indent":
+            depth += 1
+        elif it[type] == "dedent":
+            depth -= 1
+        elif depth == 0 AND it[type] == "kw" AND is_import_kw(it[value]):
+            st.add("pos", i)
+            dict req = parse_import_syntax(st)
+            if NOT (st[err] is NONE):
+                break
+            str full = module_full_path(st, req[kind], req[path], req[tok])
+            dict cache = st[import_cache]
+            dict md = {}
+            bool cached = FALSE
+            if cache.contains(full):
+                md = cache.take(full)
+                cached = TRUE
+            else:
+                if NOT file_exists(full):
+                    fail(st, req[tok], "FILE_ERROR", "module file", full)
+                    break
+                str msrc = read_file(full)
+                md = process_source(st, full, msrc, TRUE, TRUE)
+                if NOT (st[err] is NONE):
+                    break
+                cache.add(full, md)
+                st.add("import_cache", cache)
+            dict usemd = dict_copy(md)
+            usemd.add("bound", {})
+            dict rtk = req[tok]
+            list reqnames = req[names]
+            str bind_prefix = ""
+            if req[kind] == "import_lib":
+                bind_prefix = cat([module_short_name(req[path]), "."])
+            if len(reqnames) == 0:
+                dict ex0 = usemd[exports]
+                for nm0, nvv0 in ex0:
+                    dict nt0 = {value: nm0, bind_as: cat([bind_prefix, nm0]), line: rtk[line], col: rtk[col]}
+                    bind_export(st, usemd, nt0)
+                    if NOT (st[err] is NONE):
+                        break
+            else:
+                for nt1 in reqnames:
+                    bind_export(st, usemd, nt1)
+                    if NOT (st[err] is NONE):
+                        break
+            if NOT (st[err] is NONE):
+                break
+            if NOT cached:
+                st.add("vcounter", usemd[vcounter])
+                st.add("fcounter", usemd[fcounter])
+            str bodykey = cat([path, ":", str(req[start])])
+            if cached:
+                bodies.add(bodykey, [])
+            else:
+                bodies.add(bodykey, usemd[body])
+            st.add("import_bodies", bodies)
+            nexti = st[pos]
+        i = nexti
+    list stack2 = st[import_stack]
+    stack2.del(len(stack2) - 1)
+    st.add("import_stack", stack2)
+    if NOT capture_body:
+        st.add("pos", 0)
+    dict result = {}
+    if capture_body AND (st[err] is NONE):
+        st.add("pos", 0)
+        list body = parse_block(st, TRUE)
+        result = {path: path, body: body, exports: st[exports], vars: st[vars], nullable: st[nullable], funcs: st[funcs], names: st[names], fnames: st[fnames], gvars: st[gvars], gnullable: st[gnullable], gmaybe: st[gmaybe], vcounter: st[vcounter], fcounter: st[fcounter], bound: {}}
+    dict finalerr = st[err]
+    if fresh:
+        for rk3, rv3 in old:
+            st.add(rk3, rv3)
+        st.add("err", finalerr)
+    return result
+
 # ---------- кодогенератор ----------
 
 func wrap_flint(str x, str ty, bool nullable) -> str:
@@ -3191,12 +3776,19 @@ func typed_wrap(str x, str target) -> str:
         return cat(["krt.typed_dict(", lua_str(target), ", ", x, ")"])
     return x
 
+func coerce_to(str x, str ety, str target) -> str:
+    if ety == "str" AND target == "flint":
+        return cat(["krt.to_flint(", x, ")"])
+    return x
+
 func checked(str x, str ety, bool nullable, str target) -> str:
+    x = coerce_to(x, ety, target)
     if ety == "any" AND NOT nullable:
         return as_base(x, target)
     return x
 
 func wrap_to(str x, str ety, bool nullable, str target) -> str:
+    x = coerce_to(x, ety, target)
     if ety == "NONE" OR ety == "any" OR nullable:
         return as_base(x, target)
     return x
@@ -3270,9 +3862,10 @@ func emit_expr(dict st, dict e) -> str:
         list mna = e[args]
         list mnp = [lua_str(e[mname])]
         flint mni = 0
+        list mnpt = e[ptypes]
         while mni < len(mna):
             dict mnarg = mna[mni]
-            mnp.add(emit_expr(st, mnarg))
+            mnp.add(coerce_to(emit_expr(st, mnarg), mnarg[t], mnpt[mni]))
             mni += 1
         return cat(["krt.model_new(", mnp.join(", "), ")"])
     if k == "model_init":
@@ -3280,7 +3873,8 @@ func emit_expr(dict st, dict e) -> str:
         list mip = []
         for mia0 in mia:
             dict mian = mia0
-            mip.add(cat(["[", lua_str(mian[name]), "] = ", emit_expr(st, mian[expr])]))
+            dict miax = mian[expr]
+            mip.add(cat(["[", lua_str(mian[name]), "] = ", coerce_to(emit_expr(st, miax), miax[t], mian[type])]))
         return cat(["krt.model_init(", lua_str(e[mname]), ", \{", mip.join(", "), "\})"])
     if k == "model_method":
         list mma2 = e[args]
@@ -3357,6 +3951,10 @@ func emit_expr(dict st, dict e) -> str:
             return cat(["krt.num_ceil(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
         if bn == "sqrt":
             return cat(["krt.num_sqrt(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "factorial":
+            return cat(["krt.num_factorial(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "fib":
+            return cat(["krt.num_fib(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
         if bn == "min" OR bn == "max":
             list mvals = []
             for mn0 in ba:
@@ -3407,8 +4005,20 @@ func emit_expr(dict st, dict e) -> str:
             return cat(["krt.write_file(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_str(emit_expr(st, a1), a1[t], e_nullable(a1)), ")"])
         if bn == "file_exists":
             return cat(["krt.file_exists(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "copy_file":
+            dict cfa1 = ba[1]
+            return cat(["krt.copy_file(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_str(emit_expr(st, cfa1), cfa1[t], e_nullable(cfa1)), ")"])
+        if bn == "remove_file":
+            return cat(["krt.remove_file(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "json_parse":
+            return cat(["krt.json_parse(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "json_stringify":
+            return cat(["krt.json_stringify(", emit_expr(st, a0), ")"])
         if bn == "exit":
             return cat(["krt.exit(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "raise":
+            dict fmsg = ba[1]
+            return cat(["krt.fail(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_str(emit_expr(st, fmsg), fmsg[t], e_nullable(fmsg)), ")"])
         return "krt.NONE"
 
     if k == "call_user":
@@ -3438,12 +4048,24 @@ func emit_expr(dict st, dict e) -> str:
         for pd0 in prs:
             dict pd = pd0
             dict pv = pd[value]
-            dx = cat(["krt.dict_set(", dx, ", ", lua_str(pd[key]), ", ", emit_expr(st, pv), ")"])
+            str rawk = str(pd[key])
+            str dk = ""
+            if pd[ktype] == "flint":
+                dk = rawk
+            else:
+                dk = lua_str(rawk)
+            dx = cat(["krt.dict_set(", dx, ", ", dk, ", ", emit_expr(st, pv), ")"])
         return dx
 
     if k == "dget":
         dict db = e[base]
-        return cat(["krt.dict_get(", wrap_dict(emit_expr(st, db), db[t], e_nullable(db)), ", ", lua_str(e[key]), ")"])
+        str rawgk = str(e[key])
+        str gk = ""
+        if e[ktype] == "flint":
+            gk = rawgk
+        else:
+            gk = lua_str(rawgk)
+        return cat(["krt.dict_get(", wrap_dict(emit_expr(st, db), db[t], e_nullable(db)), ", ", gk, ")"])
 
     if k == "index":
         dict ib = e[base]
@@ -3671,6 +4293,8 @@ func collect_walk(list stmts, list out) -> list:
         str sk = s[k]
         if sk == "decl":
             out.add(s[lua])
+        elif sk == "import" OR sk == "namespace":
+            collect_walk(s[body], out)
         elif sk == "if":
             list brs = s[branches]
             for b0 in brs:
@@ -3748,6 +4372,8 @@ func emit_stmts(dict st, list stmts) -> str:
         st.add("cur_pos", stmt_pos(s))
         str sk = s[k]
         bool wrap_ret = FALSE
+        if sk == "import" OR sk == "namespace":
+            emit_stmts(st, s[body])
         if sk == "return" AND i < len(stmts) - 1:
             wrap_ret = TRUE
             emit_line(st, "do")
@@ -3768,7 +4394,9 @@ func emit_stmts(dict st, list stmts) -> str:
             list mflds = s[fields]
             for mf0 in mflds:
                 dict mfn2 = mf0
-                emit_line(st, cat(["krt.model_set_value(", lua_str(mn2), ", ", lua_str(mfn2[name]), ", ", emit_expr(st, mfn2[expr]), ")"]))
+                dict mfe = mfn2[expr]
+                str mfx = coerce_to(emit_expr(st, mfe), mfe[t], mfn2[type])
+                emit_line(st, cat(["krt.model_set_value(", lua_str(mn2), ", ", lua_str(mfn2[name]), ", ", mfx, ")"]))
             dict mcons2 = msc[ctor]
             list mcps = mcons2[params]
             list mcpl = ["self"]
@@ -3868,7 +4496,13 @@ func emit_stmts(dict st, list stmts) -> str:
             if tg[k] == "dget":
                 dict tb = tg[base]
                 str tdx = wrap_dict(emit_expr(st, tb), tb[t], e_nullable(tb))
-                emit_line(st, cat(["krt.dict_set(", tdx, ", ", lua_str(tg[key]), ", ", tvx, ")"]))
+                str rawtk = str(tg[key])
+                str tdk = ""
+                if tg[ktype] == "flint":
+                    tdk = rawtk
+                else:
+                    tdk = lua_str(rawtk)
+                emit_line(st, cat(["krt.dict_set(", tdx, ", ", tdk, ", ", tvx, ")"]))
             else:
                 dict tib = tg[base]
                 dict tii = tg[index]
@@ -4099,7 +4733,7 @@ func emit_stmts(dict st, list stmts) -> str:
         elif sk == "return":
             if s.contains("expr"):
                 dict re = s[expr]
-                str rv = emit_expr(st, re)
+                str rv = coerce_to(emit_expr(st, re), re[t], st[current_ret])
                 if re[t] == "any" AND st[current_ret] != "any":
                     rv = checked(rv, re[t], e_nullable(re), st[current_ret])
                 st.add("ret_id", st[ret_id] + 1)
@@ -4206,16 +4840,6 @@ func extract_stdin(str src) -> list:
                 out.add(line[i..n])
     return out
 
-func dirname(str p) -> str:
-    flint i = len(p) - 1
-    while i >= 0:
-        if p[i] == "/":
-            if i == 0:
-                return "/"
-            return p[..i]
-        i -= 1
-    return "."
-
 func write_compiled(str path, str out_lua):
     str base = path
     if path.suff(".axi"):
@@ -4226,7 +4850,7 @@ func write_compiled(str path, str out_lua):
 
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.5.0)
+    show(axi 0.6.0)
     exit(0)
 if len(argv) < 2:
     show_err(usage: axi [--tokens] [-c] file.axi)
@@ -4280,9 +4904,14 @@ if mode == "tokens":
     dump_tokens(lx[tokens])
     exit(0)
 
-dict st = {toks: lx[tokens], pos: 0, path: path, vars: {}, nullable: {}, maybe_unset: {}, gvars: {}, gnullable: {}, gmaybe: {}, for_names: {}, funcs: {}, in_func: FALSE, func_ret: "NONE", func_returns: [], block_depth: 0, loop_depth: 0, cond_depth: 0, err: NONE, names: {}, fnames: {}, vcounter: 0, fcounter: 0, models: {Error: error_schema()}, model_ctx: NONE, try_id: 0, try_depth: 0, try_loop_base: 0}
+dict st = {toks: lx[tokens], pos: 0, path: path, source: src, vars: {}, nullable: {}, maybe_unset: {}, gvars: {}, gnullable: {}, gmaybe: {}, for_names: {}, funcs: {}, in_func: FALSE, func_ret: "NONE", func_returns: [], block_depth: 0, loop_depth: 0, cond_depth: 0, err: NONE, names: {}, fnames: {}, vcounter: 0, fcounter: 0, models: {Error: error_schema()}, model_ctx: NONE, try_id: 0, try_depth: 0, try_loop_base: 0, exports: {}, import_stack: [], import_cache: {}, import_bodies: {}, ns_prefix: "", ns_read_prefix: "", self_dir: dirname(argv[0])}
 if use_prelude:
     add_prelude(st)
+process_source(st, path, src, FALSE, FALSE)
+if NOT (st[err] is NONE):
+    dict ie = st[err]
+    report_error(ie, src)
+    exit(1)
 list prog = parse_block(st, TRUE)
 if NOT (st[err] is NONE):
     dict e2 = st[err]
