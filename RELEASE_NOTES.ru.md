@@ -1,8 +1,7 @@
-# AXI v0.6.0
+# AXI v0.7.0
 
-- Модули и импорты: `import_file`, `from_file`, `import_lib`, `from_lib`, `namespace`.
-- Стандартные библиотеки `std/fos` и `std/cli`.
-- Пакетный менеджер `kpm`.
+- Команда `axi lint`.
+- Дробный шаг в диапазонах.
 
 ### Установка
 

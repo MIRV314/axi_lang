@@ -1,8 +1,7 @@
-# AXI v0.6.0
+# AXI v0.7.0
 
-- Modules and imports: `import_file`, `from_file`, `import_lib`, `from_lib`, `namespace`.
-- The `std/fos` and `std/cli` libraries.
-- The `kpm` package manager.
+- The `axi lint` command.
+- Fractional step in ranges.
 
 ### Install
 

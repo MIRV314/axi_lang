@@ -6,6 +6,8 @@ check:
 	./tests/axi.sh
 	./tests/new.sh
 	./tests/kpm.sh
+	./tests/update.sh
+	./tests/lint.sh
 
 dist:
 	./make-dist.sh

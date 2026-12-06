@@ -5,6 +5,8 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 repo=$(CDPATH= cd -- "$root/.." && pwd)
+version=$(cat "$repo/VERSION")
+export AXI_VERSION="$version"
 
 command -v luajit >/dev/null 2>&1 || {
   echo "make-dist: нужен LuaJIT (команда luajit в PATH)" >&2
@@ -27,6 +29,7 @@ done
 
 python3 - "$root" "$repo" <<'PY'
 import hashlib
+import os
 import pathlib
 import re
 import subprocess
@@ -36,7 +39,10 @@ import zipfile
 root = pathlib.Path(sys.argv[1])
 repo = pathlib.Path(sys.argv[2])
 version = (repo / "VERSION").read_text().strip()
+version = os.environ["AXI_VERSION"]
 lua = (root / "axi.lua").read_text()
+update_sh = (root / "update.sh").read_text()
+lint_sh = (root / "lint.sh").read_text()
 krt = (root / "src/krt.lua").read_text()
 
 # Prelude пишется на AXI и собирается тем же axi; в дистрибутив вшивается
@@ -236,17 +242,35 @@ if [ "$axi_mode" = run ] && [ -n "$axi_src" ] && [ -f "$axi_src" ] \
 fi
 # -------------------------------------------------------------------------
 
-# axi 0.5.0 — автономный компилятор AXI.
+# axi @VERSION@ — автономный компилятор AXI.
 # lua-код компилятора вшит ниже; внешних файлов и каталога src/ не нужно.
 set -eu
+AXI_VERSION='@VERSION@'
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/axi.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
+
+@UPDATE_SH@
+
+AXI_LINT_LIBRARY=1
+@LINT_SH@
+unset AXI_LINT_LIBRARY
 
 awk 'seen { print } /^__AXI_EMBEDDED_COMPILER__$/ { seen = 1 }' "$0" > "$tmp/compiler.lua"
 
 if [ "${1-}" = "--version" ]; then
   exec luajit "$tmp/compiler.lua" --version
 fi
+if [ "${1-}" = "--update" ]; then
+  ku_update "$0" "$tmp"
+  exit $?
+fi
+if [ "${1-}" = "lint" ] || [ "${1-}" = "--lint" ]; then
+  shift
+  kl_lint "$@"
+  exit $?
+fi
+
+ku_check "$AXI_VERSION" "$tmp" || true
 
 mode=run
 flags=""
@@ -263,7 +287,7 @@ while [ $# -gt 0 ]; do
 done
 
 if [ -z "$src" ]; then
-  echo "usage: axi [--tokens] [-c] file.axi" >&2
+  echo "usage: axi [--version|--update|lint|--tokens|-c] file.axi" >&2
   exit 1
 fi
 
@@ -285,6 +309,10 @@ esac
 exit 0
 '''
 
+header = (header.replace("@VERSION@", version)
+                .replace("@UPDATE_SH@", update_sh)
+                .replace("@LINT_SH@", lint_sh))
+
 header = header.replace("@AXI_VERSION@", version)
 header = header.replace("@CACHE_SALT@", salt)
 
@@ -302,7 +330,7 @@ if dist_text.count(marker) != 1:
 # kpm: автономный Lua-скрипт с оболочкой, как у axi.
 kpm_src = (root / "kpm.lua").read_text()
 kpm_header = '''#!/bin/sh
-# kpm 0.5.0 — менеджер пакетов AXI.
+# kpm @VERSION@ — менеджер пакетов AXI.
 set -eu
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/kpm.XXXXXX") || exit 1
@@ -310,6 +338,8 @@ trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 awk 'seen { print } /^__KPM_EMBEDDED__$/ { seen = 1 }' "$0" > "$tmp/kpm.lua"
 AXI_COMPILER="$dir/axi" exec luajit "$tmp/kpm.lua" "$@"
 '''
+kpm_header = kpm_header.replace("@VERSION@", version)
+
 kpm_out = repo / "dist" / "kpm"
 kpm_out.write_text(kpm_header + "__KPM_EMBEDDED__\n" + kpm_src)
 kpm_out.chmod(0o755)
@@ -342,6 +372,9 @@ set "XK_SRC="
 :scan
 if "%~1"=="" goto usage
 if "%~1"=="--version" goto version
+if "%~1"=="--update" goto update
+if "%~1"=="lint" goto lint
+if "%~1"=="--lint" goto lint
 if "%~1"=="--no-prelude" (
   set "XK_FLAGS=%XK_FLAGS% --no-prelude"
   shift
@@ -373,6 +406,22 @@ goto args
 luajit "%XK_LUA%" --version
 exit /b %ERRORLEVEL%
 
+:update
+powershell -NoProfile -Command "param([string]$dir,[string]$base) $ErrorActionPreference='Stop'; if (-not $base) { $base='https://github.com/MIRV314/axi_lang/releases/latest/download' }; $tmp=Join-Path $env:TEMP ('axi-update-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $tmp | Out-Null; try { Invoke-WebRequest -Uri ($base+'/SHA256SUMS') -OutFile (Join-Path $tmp 'SHA256SUMS'); $want=(Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match '\s+axi-win\.zip$' } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1); Invoke-WebRequest -Uri ($base+'/axi-win.zip') -OutFile (Join-Path $tmp 'axi-win.zip'); $got=(Get-FileHash -Algorithm SHA256 (Join-Path $tmp 'axi-win.zip')).Hash.ToLower(); if (-not $want -or $got -ne $want.ToLower()) { throw 'SHA256 mismatch' }; $u=Join-Path $tmp 'unpacked'; Expand-Archive -Force -Path (Join-Path $tmp 'axi-win.zip') -DestinationPath $u; Copy-Item -Force (Join-Path $u 'axi-win.lua') $dir; Copy-Item -Force (Join-Path $u 'kpm-win.lua') $dir; Write-Host 'axi: обновлено' } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }" "%~dp0" "%AXI_UPDATE_DOWNLOAD%"
+exit /b %ERRORLEVEL%
+
+:lint
+set "XK_LINT_PATHS="
+:lint_collect
+shift
+if "%~1"=="" goto lint_run
+set "XK_LINT_PATHS=%XK_LINT_PATHS% %1"
+goto lint_collect
+:lint_run
+if "%XK_LINT_PATHS%"=="" set "XK_LINT_PATHS=."
+powershell -NoProfile -Command "param([string]$paths) $files=@(); foreach($p in $paths.Split(' ')){ if(Test-Path $p -PathType Container){ $files += @(Get-ChildItem -Path $p -Recurse -Filter *.axi -File | Where-Object { $_.FullName -notmatch '\\\\(\\.git|dist|venv|packages)\\\\' }) } elseif(Test-Path $p){ $files += @(Get-Item $p) } }; $bad=0; foreach($f in $files){ $n=0; foreach($line in @(Get-Content $f.FullName)){ $n++; $msg=@(); if($line -match '[ \\t]+$'){ $msg+='trailing whitespace' }; if($line.Contains([char]9)){ $msg+='tab in .axi' }; $indent=($line -replace '[^ ].*$','').Length; if($line -match '[^ ]' -and $indent % 4 -ne 0){ $msg+=('indent '+$indent+' is not a multiple of 4') }; if($line -match '(func|method)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('func/method name '+$name+' is not snake_case') } }; if($line -match 'model\\s+([A-Z][A-Za-z0-9]*)\\s*:'){ $name=$Matches[1]; if($name -notmatch '^[A-Z][A-Za-z0-9]*$'){ $msg+=('model name '+$name+' is not CapWords') } }; if($line -match '(flint|str|bool|list|dict|froz|any|range)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('variable '+$name+' is not snake_case') } }; if($line -match '^\\s*export(\\s|$)'){ $msg+='export is not in the language' }; if($line -match 'std/(math|fs|json|file)([^A-Za-z0-9_]|$)'){ $msg+='removed stdlib module' }; if($line -match '(^|[^A-Za-z0-9_])(clamp|lerp|is_even)\\s*\\('){ $msg+='removed builtin' }; if($line -match '(^|[^A-Za-z0-9_])(list|dict)\\s*\\('){ $msg+='list()/dict() casts do not exist' }; foreach($m in $msg){ Write-Host ($f.FullName+':'+$n+': '+$m); $bad=1 } } }; if($bad){ exit 1 }; Write-Host ('ok lint: '+$files.Count+' files checked')" "%XK_LINT_PATHS%"
+exit /b %ERRORLEVEL%
+
 :args
 set "XK_ARGS="
 :collect
@@ -401,7 +450,7 @@ del "%XK_TMP%" >nul 2>&1
 exit /b 1
 
 :usage
-echo usage: axi [--tokens] [-c] [--emit-lua] file.axi [args...] 1>&2
+echo usage: axi [--version|--update|lint|--tokens|-c|--emit-lua] file.axi [args...] 1>&2
 exit /b 1
 '''
 

@@ -29,3 +29,7 @@ The `..` range operator with an exclusive right bound and fractional step. Range
 ## v0.6.0
 
 Modules and imports, the `std/fos` and `std/cli` libraries, and the `kpm` package manager.
+
+## v0.7.0
+
+The public `axi lint` command checks indentation, tabs, names and removed constructs. Ranges support a fractional step.

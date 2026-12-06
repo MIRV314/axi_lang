@@ -4,7 +4,7 @@
 
 The name AXI refers to an axiom — a short basic rule from which the rest follows: the language is small and fast.
 
-Current version: **0.6.0**.
+Current version: **0.7.0**.
 
 ## Install
 
@@ -12,7 +12,7 @@ Only LuaJIT (`luajit` in `PATH`) is required.
 
 ```sh
 sh install.sh
-axi --version                     # axi 0.6.0
+axi --version                     # axi 0.7.0
 ```
 
 ## What is there
@@ -39,6 +39,8 @@ axi --version                     # axi 0.6.0
 - Modules and imports: `import_file`, `from_file`, `import_lib`, `from_lib`, `namespace`.
 - The `std/fos` and `std/cli` libraries.
 - The `kpm` package manager.
+- The `axi lint` command.
+- Fractional step in ranges.
 
 ## Not yet
 

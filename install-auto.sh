@@ -6,7 +6,7 @@
 # Переменные окружения:
 #   AXI_SRC    — использовать готовый каталог исходников вместо клона;
 #   AXI_REPO   — URL репозитория (по умолчанию официальный);
-#   AXI_TAG    — тег для клона (по умолчанию v0.6.0);
+#   AXI_TAG    — тег для клона (по умолчанию v0.7.0);
 #   AXI_PREFIX — префикс установки (по умолчанию /usr/local).
 # Ставится axi; замороженный v0.1 в систему не ставится.
 set -eu
@@ -30,9 +30,13 @@ else
     exit 1
   fi
   repo=${AXI_REPO:-https://github.com/MIRV314/axi_lang.git}
-  tag=${AXI_TAG:-v0.5.0}
+  tag=${AXI_TAG:-v0.8.0}
   echo "install: скачиваем $tag ..."
-  git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
+  if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"; then
+    echo "install: $tag ещё не опубликован, пробуем v0.6.0" >&2
+    tag=v0.6.0
+    git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo" "$tmp/src"
+  fi
   src="$tmp/src"
 fi
 
