@@ -3,6 +3,8 @@ name: Auto release
 on:
   schedule:
     - cron: '0 6 * * *'
+    - cron: '0 12 * * *'
+    - cron: '0 18 * * *'
   workflow_dispatch:
     inputs:
       version:
@@ -35,15 +37,26 @@ jobs:
         id: pick
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           today=$(date -u +%F)
           if [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            version=$(jq -r --arg d "$today" \
-              '.[] | select(.date == $d and (.manual // false) != true) | .version' \
-              .github/release-schedule.json | head -n 1)
+            version=""
+            while IFS= read -r v; do
+              [ -n "$v" ] || continue
+              if gh release view "v$v" >/dev/null 2>&1; then
+                continue
+              fi
+              version="$v"
+              break
+            done <<CANDIDATES
+          $(jq -r --arg d "$today" '
+            [.[] | select((.manual // false) != true and .date <= $d)]
+            | sort_by(.date) | .[].version' .github/release-schedule.json)
+          CANDIDATES
           fi
           if [ -z "$version" ]; then
             echo "No release due on $today — nothing to do."
