@@ -33,3 +33,7 @@ Modules and imports, the `std/fos` and `std/cli` libraries, and the `kpm` packag
 ## v0.7.0
 
 The public `axi lint` command checks indentation, tabs, names and removed constructs. Ranges support a fractional step.
+
+## v0.8.0
+
+The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pairs, and a fixed boundary between core and stdlib.

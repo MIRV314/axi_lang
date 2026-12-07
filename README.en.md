@@ -4,7 +4,7 @@
 
 The name AXI refers to an axiom — a short basic rule from which the rest follows: the language is small and fast.
 
-Current version: **0.7.0**.
+Current version: **0.8.0**.
 
 ## Install
 
@@ -12,7 +12,7 @@ Only LuaJIT (`luajit` in `PATH`) is required.
 
 ```sh
 sh install.sh
-axi --version                     # axi 0.7.0
+axi --version                     # axi 0.8.0
 ```
 
 ## What is there
@@ -41,6 +41,9 @@ axi --version                     # axi 0.7.0
 - The `kpm` package manager.
 - The `axi lint` command.
 - Fractional step in ranges.
+- The `PI` constant in the core.
+- A `kpm` hotfix.
+- Complete RU/EN documentation pairs.
 
 ## Not yet
 

@@ -3,7 +3,7 @@
 -- Зависимости в 1.0 задаются локальным путём или URL; реестр появится в 1.1.
 
 local kpm = {}
-local VERSION = "0.7.0"
+local VERSION = "0.8.0"
 
 local function is_windows()
   return package.config:sub(1, 1) == "\\"
@@ -202,8 +202,8 @@ end
 
 local function shell(cmd)
   local ok = os.execute(cmd)
-  if is_windows() then return ok == true or ok == 0 end
-  return ok == 0
+  -- Lua 5.1/LuaJIT возвращают код возврата, Lua 5.4 — boolean.
+  return ok == true or ok == 0
 end
 
 local function mkdirp(path)
@@ -243,11 +243,26 @@ local function copy_any(src, dst)
   end
 end
 
+-- XOR без побитового оператора: старые сборки LuaJIT его не понимают.
+-- Возвращаем знаковое 32-битное значение, как LuaJIT, чтобы хэш пакетов
+-- в axi.lock не изменился.
+local function bxor32(a, b)
+  local res, bit = 0, 1
+  for _ = 1, 32 do
+    if (a % 2) ~= (b % 2) then res = res + bit end
+    a = math.floor(a / 2)
+    b = math.floor(b / 2)
+    bit = bit * 2
+  end
+  if res >= 2147483648 then res = res - 4294967296 end
+  return res
+end
+
 local function hash_file(path)
   local data = read_file(path) or ""
   local h = 2166136261
   for i = 1, #data do
-    h = (h ~ data:byte(i)) * 16777619
+    h = bxor32(h, data:byte(i)) * 16777619
     h = h % 4294967296
   end
   return string.format("%08x-%08x", math.floor(h / 65536), h % 65536)

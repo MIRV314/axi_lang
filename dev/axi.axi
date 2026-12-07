@@ -173,7 +173,7 @@ func is_keyword(str w) -> bool:
         return TRUE
     if w == "froz":
         return TRUE
-    if w == "TRUE" OR w == "FALSE" OR w == "NONE":
+    if w == "TRUE" OR w == "FALSE" OR w == "NONE" OR w == "PI":
         return TRUE
     return FALSE
 
@@ -1199,6 +1199,9 @@ func parse_expr(dict st, flint min_bp) -> dict:
     elif ty == "kw" AND t[value] == "NONE":
         advance(st)
         e = {k: "none", t: "NONE", line: t[line], col: t[col]}
+    elif ty == "kw" AND t[value] == "PI":
+        advance(st)
+        e = {k: "const", name: "PI", t: "flint", line: t[line], col: t[col]}
     elif ty == "kw" AND t[value] == "self":
         dict mctx = st[model_ctx]
         if mctx is NONE:
@@ -3853,6 +3856,8 @@ func emit_expr(dict st, dict e) -> str:
         return "false"
     if k == "none":
         return "krt.NONE"
+    if k == "const":
+        return cat(["krt.", e[name]])
     if k == "var":
         return e[lua]
 
@@ -4862,7 +4867,7 @@ func write_compiled(str path, str out_lua):
 
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.7.0)
+    show(axi 0.8.0)
     exit(0)
 if len(argv) < 2:
     show_err(usage: axi [--tokens] [-c] file.axi)

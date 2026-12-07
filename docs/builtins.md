@@ -6,3 +6,4 @@
 - `# stdin:` — ввод.
 - `assert()` и `panic()`.
 - `std/fos` и `std/cli`.
+- `PI`.

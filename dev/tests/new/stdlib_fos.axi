@@ -1,7 +1,8 @@
 import_lib "std/fos"
 
-str path = "/tmp/opencode/axi_std_fos_test.txt"
-str copy = "/tmp/opencode/axi_std_fos_copy.txt"
+list av = args()
+str path = path_join(av[1], "axi_std_fos_test.txt")
+str copy = path_join(av[1], "axi_std_fos_copy.txt")
 show({fos.write_text(path, "данные")})
 show({fos.exists(path)})
 show({fos.read_text(path)})

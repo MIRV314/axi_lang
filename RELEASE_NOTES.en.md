@@ -1,7 +1,8 @@
-# AXI v0.7.0
+# AXI v0.8.0
 
-- The `axi lint` command.
-- Fractional step in ranges.
+- The `PI` constant in the core.
+- A `kpm` hotfix.
+- Complete RU/EN documentation pairs.
 
 ### Install
 
