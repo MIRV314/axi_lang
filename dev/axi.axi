@@ -804,8 +804,46 @@ func builtin_info(str name) -> dict:
         return {ok: TRUE, n: 2, ret: "NONE", a1: "str", a2: "str"}
     if name == "time_ms":
         return {ok: TRUE, n: 0, ret: "flint", a1: "any"}
+    if name == "epoch_ms":
+        return {ok: TRUE, n: 0, ret: "flint", a1: "any"}
     if name == "is_tty":
         return {ok: TRUE, n: 0, ret: "bool", a1: "any"}
+    if name == "proc_run":
+        return {ok: TRUE, n: 1, ret: "dict", a1: "list"}
+    if name == "list_dir":
+        return {ok: TRUE, n: 1, ret: "list", a1: "str"}
+    if name == "make_dir":
+        return {ok: TRUE, n: 1, ret: "NONE", a1: "str"}
+    if name == "remove_dir":
+        return {ok: TRUE, n: 1, ret: "NONE", a1: "str"}
+    if name == "rename_path":
+        return {ok: TRUE, n: 2, ret: "NONE", a1: "str", a2: "str"}
+    if name == "stat_path":
+        return {ok: TRUE, n: 1, ret: "any", a1: "str"}
+    if name == "cwd":
+        return {ok: TRUE, n: 0, ret: "str", a1: "any"}
+    if name == "getenv":
+        return {ok: TRUE, n: 1, ret: "any", a1: "str"}
+    if name == "chr":
+        return {ok: TRUE, n: 1, ret: "str", a1: "flint"}
+    if name == "ord":
+        return {ok: TRUE, n: 1, ret: "flint", a1: "str"}
+    if name == "random_bytes":
+        return {ok: TRUE, n: 1, ret: "str", a1: "flint"}
+    if name == "tcp_listen":
+        return {ok: TRUE, n: 2, ret: "flint", a1: "str", a2: "flint"}
+    if name == "tcp_accept":
+        return {ok: TRUE, n: 1, ret: "flint", a1: "flint"}
+    if name == "tcp_connect":
+        return {ok: TRUE, n: 2, ret: "flint", a1: "str", a2: "flint"}
+    if name == "tcp_read":
+        return {ok: TRUE, n: 2, ret: "str", a1: "flint", a2: "flint"}
+    if name == "tcp_write":
+        return {ok: TRUE, n: 2, ret: "flint", a1: "flint", a2: "str"}
+    if name == "tcp_close":
+        return {ok: TRUE, n: 1, ret: "NONE", a1: "flint"}
+    if name == "tcp_set_timeout":
+        return {ok: TRUE, n: 2, ret: "NONE", a1: "flint", a2: "flint"}
     return {ok: FALSE}
 
 func is_builtin(str name) -> bool:
@@ -3935,8 +3973,12 @@ func emit_expr(dict st, dict e) -> str:
             return "krt.args()"
         if bn == "time_ms":
             return "krt.time_ms()"
+        if bn == "epoch_ms":
+            return "krt.epoch_ms()"
         if bn == "is_tty":
             return "krt.is_tty()"
+        if bn == "cwd":
+            return "krt.cwd()"
         dict a0 = ba[0]
         if bn == "len":
             return cat(["krt.len(", emit_expr(st, a0), ")"])
@@ -4004,6 +4046,46 @@ func emit_expr(dict st, dict e) -> str:
             return cat(["krt.coll_reduce(", wrap_list(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", emit_expr(st, rf), ", ", emit_expr(st, rs), ")"])
         if bn == "system":
             return cat(["krt.system(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "proc_run":
+            return cat(["krt.proc_run(", wrap_list(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "list_dir":
+            return cat(["krt.list_dir(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "make_dir":
+            return cat(["krt.make_dir(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "remove_dir":
+            return cat(["krt.remove_dir(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "rename_path":
+            dict rpa1 = ba[1]
+            return cat(["krt.rename_path(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_str(emit_expr(st, rpa1), rpa1[t], e_nullable(rpa1)), ")"])
+        if bn == "stat_path":
+            return cat(["krt.stat_path(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "getenv":
+            return cat(["krt.getenv(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "chr":
+            return cat(["krt.chr(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "ord":
+            return cat(["krt.ord(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "random_bytes":
+            return cat(["krt.random_bytes(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "tcp_listen":
+            dict tla1 = ba[1]
+            return cat(["krt.tcp_listen(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_flint(emit_expr(st, tla1), tla1[t], e_nullable(tla1)), ")"])
+        if bn == "tcp_accept":
+            return cat(["krt.tcp_accept(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "tcp_connect":
+            dict tca1 = ba[1]
+            return cat(["krt.tcp_connect(", wrap_str(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_flint(emit_expr(st, tca1), tca1[t], e_nullable(tca1)), ")"])
+        if bn == "tcp_read":
+            dict tra1 = ba[1]
+            return cat(["krt.tcp_read(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_flint(emit_expr(st, tra1), tra1[t], e_nullable(tra1)), ")"])
+        if bn == "tcp_write":
+            dict twa1 = ba[1]
+            return cat(["krt.tcp_write(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_str(emit_expr(st, twa1), twa1[t], e_nullable(twa1)), ")"])
+        if bn == "tcp_close":
+            return cat(["krt.tcp_close(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ")"])
+        if bn == "tcp_set_timeout":
+            dict tta1 = ba[1]
+            return cat(["krt.tcp_set_timeout(", wrap_flint(emit_expr(st, a0), a0[t], e_nullable(a0)), ", ", wrap_flint(emit_expr(st, tta1), tta1[t], e_nullable(tta1)), ")"])
         if bn == "assert":
             dict amsg = ba[1]
             return cat(["krt.do_assert_strict(", emit_expr(st, a0), ", ", wrap_str(emit_expr(st, amsg), amsg[t], e_nullable(amsg)), ")"])

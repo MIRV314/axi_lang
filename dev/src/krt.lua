@@ -1473,6 +1473,130 @@ function krt.remove_file(path)
   return ok == true
 end
 
+
+local function krt_exec_status(a, kind, code)
+  if type(a) == "number" then
+    local st = a
+    local sig = st % 256
+    if sig ~= 0 then return 128 + sig end
+    return math.floor(st / 256)
+  end
+  if type(code) == "number" then
+    if kind == "signal" then return 128 + code end
+    return code
+  end
+  if a == true then return 0 end
+  return -1
+end
+
+local function krt_shell_quote(s)
+  return "'" .. tostring(s):gsub("'", "'\"'\"'") .. "'"
+end
+
+local function krt_tmp_name(prefix)
+  local n = "/tmp/axi_" .. prefix .. "_" .. tostring(os.time()) .. "_" .. tostring(math.random(100000, 999999))
+  return n
+end
+function krt.list_dir(path)
+  local p = tostring(path)
+  local out = krt.list({})
+  local ok, ffi = pcall(require, "ffi")
+  if ok then
+    pcall(ffi.cdef, [[
+      typedef struct __axi_dir DIR;
+      struct axi_dirent { unsigned char d_type; char d_name[256]; };
+      DIR *opendir(const char *name);
+      struct dirent *readdir(DIR *dir);
+      int closedir(DIR *dir);
+    ]])
+    -- fallback to shell when FFI struct is not portable
+  end
+  local cmd = "ls -1A " .. krt_shell_quote(p) .. " 2>/dev/null"
+  local f = io.popen(cmd, "r")
+  if not f then
+    krt.fail("IO_ERROR", "cannot list dir: " .. p)
+  end
+  for line in f:lines() do
+    out[#out + 1] = line
+  end
+  f:close()
+  return out
+end
+
+function krt.make_dir(path)
+  local p = tostring(path)
+  local cmd = "mkdir -p " .. krt_shell_quote(p)
+  local a, kind, code = os.execute(cmd)
+  local st = krt_exec_status(a, kind, code)
+  if st ~= 0 then krt.fail("IO_ERROR", "cannot create dir: " .. p) end
+  return krt.NONE
+end
+
+function krt.remove_dir(path)
+  local p = tostring(path)
+  local cmd = "rm -rf " .. krt_shell_quote(p)
+  local a, kind, code = os.execute(cmd)
+  local st = krt_exec_status(a, kind, code)
+  if st ~= 0 then krt.fail("IO_ERROR", "cannot remove dir: " .. p) end
+  return krt.NONE
+end
+
+function krt.rename_path(old, new)
+  local o = tostring(old)
+  local n = tostring(new)
+  local ok, err = os.rename(o, n)
+  if not ok then
+    -- fallback for cross-device
+    local cmd = "mv " .. krt_shell_quote(o) .. " " .. krt_shell_quote(n)
+    local a, kind, code = os.execute(cmd)
+    local st = krt_exec_status(a, kind, code)
+    if st ~= 0 then krt.fail("IO_ERROR", "cannot rename: " .. o .. " -> " .. n .. (err and (": " .. tostring(err)) or "")) end
+  end
+  return krt.NONE
+end
+
+function krt.stat_path(path)
+  local p = tostring(path)
+  local f = io.open(p, "rb")
+  if not f then return krt.NONE end
+  local size = f:seek("end")
+  f:close()
+  local is_dir = false
+  local cmd = "test -d " .. krt_shell_quote(p)
+  local a, kind, code = os.execute(cmd)
+  is_dir = krt_exec_status(a, kind, code) == 0
+  local mtime = 0
+  local pf = io.popen("stat -c %Y " .. krt_shell_quote(p) .. " 2>/dev/null", "r")
+  if pf then
+    local s = pf:read("*a") or ""
+    pf:close()
+    local n = tonumber((s:gsub("%s+$","")))
+    if n then mtime = n * 1000 end
+  end
+  local d = krt.dict()
+  krt.dict_add(d, "size", size or 0)
+  krt.dict_add(d, "is_dir", is_dir)
+  krt.dict_add(d, "is_file", not is_dir)
+  krt.dict_add(d, "mtime_ms", mtime)
+  return d
+end
+
+function krt.cwd()
+  local pf = io.popen("pwd 2>/dev/null", "r")
+  if not pf then return "." end
+  local s = pf:read("*a") or "."
+  pf:close()
+  s = s:gsub("[\r\n]+$", "")
+  if s == "" then s = "." end
+  return s
+end
+
+function krt.getenv(name)
+  local v = os.getenv(tostring(name))
+  if v == nil then return krt.NONE end
+  return v
+end
+
 -- ---------- JSON ----------
 
 local function json_fail(msg)
@@ -1638,26 +1762,259 @@ function krt.exit(code)
   os.exit(code or 0)
 end
 
+function krt.chr(n)
+  if type(n) ~= "number" then krt.fail("TYPE_ERROR", "chr expects flint, found " .. krt.typeof(n)) end
+  n = math.floor(n)
+  if n < 0 or n > 255 then krt.fail("VALUE_ERROR", "chr expects 0..255") end
+  return string.char(n)
+end
+
+function krt.ord(s)
+  if type(s) ~= "string" then krt.fail("TYPE_ERROR", "ord expects str, found " .. krt.typeof(s)) end
+  if #s ~= 1 then krt.fail("VALUE_ERROR", "ord expects single-byte string") end
+  return string.byte(s, 1)
+end
+
+function krt.random_bytes(n)
+  if type(n) ~= "number" then krt.fail("TYPE_ERROR", "random_bytes expects flint, found " .. krt.typeof(n)) end
+  n = math.floor(n)
+  if n < 0 then krt.fail("VALUE_ERROR", "random_bytes expects non-negative count") end
+  local f = io.open("/dev/urandom", "rb")
+  if f then
+    local data = f:read(n) or ""
+    f:close()
+    if #data == n then return data end
+  end
+  local out = {}
+  for i = 1, n do out[i] = string.char(math.random(0, 255)) end
+  return table.concat(out)
+end
+
+-- ---------- tcp (POSIX sockets via LuaJIT FFI) ----------
+
+local tcp_ffi_ok, tcp_ffi = pcall(require, "ffi")
+local tcp_inited = false
+local tcp_bufsize = 65536
+
+local function tcp_init()
+  if tcp_inited then return end
+  if not tcp_ffi_ok then krt.fail("IO_ERROR", "tcp requires LuaJIT ffi") end
+  pcall(tcp_ffi.cdef, [[
+    typedef long ssize_t;
+    typedef unsigned int socklen_t;
+    typedef unsigned short in_port_t;
+    typedef unsigned int in_addr_t;
+    typedef unsigned long size_t;
+    typedef unsigned char uint8_t;
+    struct in_addr { in_addr_t s_addr; };
+    struct sockaddr_in {
+      short sin_family;
+      unsigned short sin_port;
+      struct in_addr sin_addr;
+      char sin_zero[8];
+    };
+    struct timeval { long tv_sec; long tv_usec; };
+    int socket(int domain, int type, int protocol);
+    int bind(int sockfd, const void *addr, socklen_t addrlen);
+    int listen(int sockfd, int backlog);
+    int accept(int sockfd, void *addr, socklen_t *addrlen);
+    int connect(int sockfd, const void *addr, socklen_t addrlen);
+    ssize_t read(int fd, void *buf, size_t count);
+    ssize_t write(int fd, const void *buf, size_t count);
+    int close(int fd);
+    int setsockopt(int sockfd, int level, int optname, const void *optval, socklen_t optlen);
+    unsigned short htons(unsigned short hostshort);
+    unsigned int inet_addr(const char *cp);
+    int inet_pton(int af, const char *src, void *dst);
+    char *strerror(int errnum);
+  ]])
+  tcp_inited = true
+end
+
+local function tcp_err(prefix)
+  local err = tcp_ffi.errno()
+  local msg = ""
+  local ok, s = pcall(function() return tcp_ffi.string(tcp_ffi.C.strerror(err)) end)
+  if ok and s then msg = ": " .. s end
+  krt.fail("IO_ERROR", prefix .. msg)
+end
+
+local function tcp_make_addr(host, port)
+  local addr = tcp_ffi.new("struct sockaddr_in")
+  addr.sin_family = 2 -- AF_INET
+  addr.sin_port = tcp_ffi.C.htons(port)
+  if host == "" or host == "0.0.0.0" then
+    addr.sin_addr.s_addr = 0 -- INADDR_ANY
+  elseif host == "127.0.0.1" or host == "localhost" then
+    addr.sin_addr.s_addr = tcp_ffi.C.htons(0) -- will set below
+    -- 127.0.0.1 in network order = 0x7f000001
+    addr.sin_addr.s_addr = tcp_ffi.C.inet_addr("127.0.0.1")
+  else
+    local rc = tcp_ffi.C.inet_pton(2, tostring(host), addr.sin_addr)
+    if rc ~= 1 then
+      -- try inet_addr
+      local a = tcp_ffi.C.inet_addr(tostring(host))
+      if a == 0xFFFFFFFF then krt.fail("IO_ERROR", "tcp: bad address: " .. tostring(host)) end
+      addr.sin_addr.s_addr = a
+    end
+  end
+  return addr
+end
+
+function krt.tcp_listen(host, port)
+  tcp_init()
+  if type(port) ~= "number" then krt.fail("TYPE_ERROR", "tcp_listen port must be flint") end
+  local fd = tcp_ffi.C.socket(2, 1, 0) -- AF_INET, SOCK_STREAM
+  if fd < 0 then tcp_err("tcp_listen socket") end
+  local one = tcp_ffi.new("int[1]", 1)
+  tcp_ffi.C.setsockopt(fd, 1, 2, one, tcp_ffi.sizeof("int")) -- SOL_SOCKET, SO_REUSEADDR
+  local addr = tcp_make_addr(tostring(host), math.floor(port))
+  if tcp_ffi.C.bind(fd, tcp_ffi.cast("const void *", addr), tcp_ffi.sizeof(addr)) ~= 0 then
+    local err = tcp_ffi.errno(); tcp_ffi.C.close(fd); tcp_ffi.errno(err); tcp_err("tcp_listen bind")
+  end
+  if tcp_ffi.C.listen(fd, 128) ~= 0 then
+    local err = tcp_ffi.errno(); tcp_ffi.C.close(fd); tcp_ffi.errno(err); tcp_err("tcp_listen listen")
+  end
+  return fd
+end
+
+function krt.tcp_accept(server)
+  tcp_init()
+  if type(server) ~= "number" then krt.fail("TYPE_ERROR", "tcp_accept expects handle") end
+  local addr = tcp_ffi.new("struct sockaddr_in")
+  local len = tcp_ffi.new("socklen_t[1]", tcp_ffi.sizeof(addr))
+  local fd = tcp_ffi.C.accept(math.floor(server), tcp_ffi.cast("void *", addr), len)
+  if fd < 0 then tcp_err("tcp_accept") end
+  return fd
+end
+
+function krt.tcp_connect(host, port)
+  tcp_init()
+  if type(port) ~= "number" then krt.fail("TYPE_ERROR", "tcp_connect port must be flint") end
+  local fd = tcp_ffi.C.socket(2, 1, 0)
+  if fd < 0 then tcp_err("tcp_connect socket") end
+  local addr = tcp_make_addr(tostring(host), math.floor(port))
+  if tcp_ffi.C.connect(fd, tcp_ffi.cast("const void *", addr), tcp_ffi.sizeof(addr)) ~= 0 then
+    local err = tcp_ffi.errno(); tcp_ffi.C.close(fd); tcp_ffi.errno(err); tcp_err("tcp_connect")
+  end
+  return fd
+end
+
+function krt.tcp_read(conn, n)
+  tcp_init()
+  if type(conn) ~= "number" then krt.fail("TYPE_ERROR", "tcp_read expects handle") end
+  if type(n) ~= "number" then krt.fail("TYPE_ERROR", "tcp_read expects flint n") end
+  n = math.floor(n)
+  if n < 0 then krt.fail("VALUE_ERROR", "tcp_read expects non-negative n") end
+  if n > tcp_bufsize then tcp_bufsize = n end
+  local buf = tcp_ffi.new("uint8_t[?]", n)
+  local got = tcp_ffi.C.read(math.floor(conn), buf, n)
+  if got < 0 then tcp_err("tcp_read") end
+  if got == 0 then return "" end
+  return tcp_ffi.string(buf, got)
+end
+
+function krt.tcp_write(conn, data)
+  tcp_init()
+  if type(conn) ~= "number" then krt.fail("TYPE_ERROR", "tcp_write expects handle") end
+  if type(data) ~= "string" then krt.fail("TYPE_ERROR", "tcp_write expects str data") end
+  local total = 0
+  while total < #data do
+    local n = tcp_ffi.C.write(math.floor(conn), tcp_ffi.cast("const void *", data:sub(total + 1)), #data - total)
+    if n < 0 then tcp_err("tcp_write") end
+    if n == 0 then break end
+    total = total + tonumber(n)
+  end
+  return total
+end
+
+function krt.tcp_close(handle)
+  tcp_init()
+  if type(handle) ~= "number" then krt.fail("TYPE_ERROR", "tcp_close expects handle") end
+  if tcp_ffi.C.close(math.floor(handle)) ~= 0 then tcp_err("tcp_close") end
+  return krt.NONE
+end
+
+function krt.tcp_set_timeout(handle, ms)
+  tcp_init()
+  if type(handle) ~= "number" then krt.fail("TYPE_ERROR", "tcp_set_timeout expects handle") end
+  if type(ms) ~= "number" then krt.fail("TYPE_ERROR", "tcp_set_timeout expects flint ms") end
+  ms = math.floor(ms)
+  local tv = tcp_ffi.new("struct timeval")
+  tv.tv_sec = math.floor(ms / 1000)
+  tv.tv_usec = (ms % 1000) * 1000
+  local fd = math.floor(handle)
+  -- SOL_SOCKET=1, SO_RCVTIMEO/SO_SNDTIMEO vary; Linux: 20/21
+  local SO_RCVTIMEO = 20
+  local SO_SNDTIMEO = 21
+  local ok1 = tcp_ffi.C.setsockopt(fd, 1, SO_RCVTIMEO, tcp_ffi.cast("const void *", tv), tcp_ffi.sizeof(tv))
+  local ok2 = tcp_ffi.C.setsockopt(fd, 1, SO_SNDTIMEO, tcp_ffi.cast("const void *", tv), tcp_ffi.sizeof(tv))
+  if ok1 ~= 0 or ok2 ~= 0 then tcp_err("tcp_set_timeout") end
+  return krt.NONE
+end
+
+
 function krt.time_ms()
   return os.clock() * 1000
+end
+
+function krt.epoch_ms()
+  local ok, ffi = pcall(require, "ffi")
+  if ok then
+    pcall(ffi.cdef, [[
+      typedef long time_t;
+      typedef long suseconds_t;
+      struct axi_timeval { time_t tv_sec; suseconds_t tv_usec; };
+      int gettimeofday(struct axi_timeval *tv, void *tz);
+      struct axi_timespec { time_t tv_sec; long tv_nsec; };
+      int clock_gettime(int clk_id, struct axi_timespec *tp);
+    ]])
+    local ok2, tv = pcall(function()
+      local t = ffi.new("struct axi_timeval")
+      if ffi.C.gettimeofday(t, nil) == 0 then
+        return tonumber(t.tv_sec) * 1000 + math.floor(tonumber(t.tv_usec) / 1000)
+      end
+      return nil
+    end)
+    if ok2 and type(tv) == "number" then return tv end
+  end
+  return math.floor(os.time() * 1000)
 end
 
 function krt.system(cmd)
   -- LuaJIT returns the raw wait status as a number; some builds of Lua 5.1/5.2
   -- return true/false plus "exit"/"signal" and a code instead.
   local a, kind, code = os.execute(cmd)
-  if type(a) == "number" then
-    local st = a
-    local sig = st % 256
-    if sig ~= 0 then return 128 + sig end
-    return math.floor(st / 256)
+  return krt_exec_status(a, kind, code)
+end
+
+function krt.proc_run(argv)
+  if not krt.is_list(argv) and not krt.is_froz(argv) then
+    krt.fail("TYPE_ERROR", "proc_run expects list, found " .. krt.typeof(argv))
   end
-  if type(code) == "number" then
-    if kind == "signal" then return 128 + code end
-    return code
+  local parts = {}
+  for i = 1, #argv do
+    local a = argv[i]
+    if type(a) ~= "string" then
+      krt.fail("TYPE_ERROR", "proc_run argv item must be str, found " .. krt.typeof(a))
+    end
+    parts[#parts + 1] = krt_shell_quote(a)
   end
-  if a == true then return 0 end
-  return -1
+  local cmd = table.concat(parts, " ")
+  local outp = krt_tmp_name("out")
+  local errp = krt_tmp_name("err")
+  local full = cmd .. " > " .. krt_shell_quote(outp) .. " 2> " .. krt_shell_quote(errp)
+  local a, kind, code = os.execute(full)
+  local status = krt_exec_status(a, kind, code)
+  local out = krt.read_file(outp)
+  local err = krt.read_file(errp)
+  os.remove(outp)
+  os.remove(errp)
+  local d = krt.dict()
+  krt.dict_add(d, "code", status)
+  krt.dict_add(d, "out", out)
+  krt.dict_add(d, "err", err)
+  return d
 end
 
 function krt.is_tty()
