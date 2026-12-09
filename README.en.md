@@ -121,21 +121,6 @@ and hash in `axi.lock`. A URL can be used instead of a path. Packages land in
 `packages/<name>/`. On Windows, unpack `axi-win.zip` and run
 `install-win.cmd`.
 
-## Not here yet
-
-- No LSP or completion: only syntax highlighting and snippets for VS Code.
-- No inheritance, polymorphism or encapsulation as language-level OOP:
-  patterns over `model`/`dict`/`self` are already in `std/base` from `0.9.2`.
-  There is no `class`; `model` fills that role. Properties remain a separate
-  future decision (D123).
-- No `sin`, `cos`, `tan` or `log` in `std/math` yet: only `pow` and `random`.
-- `clamp`, `lerp` and `is_even` are not introduced.
-- No package registry yet: local paths and URLs only.
-- `async`/auto-await and the event loop are available from `0.9.2`; `std/http`
-  follows in `1.1`, already async-aware (D104, D106).
-- No decorators, `fn` lambdas or multiline `show()`: ideas with no deadline, not
-  added in `1.x` (D105, D115, D123).
-
 ## Where to go next
 
 | I want… | Open |
