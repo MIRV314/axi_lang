@@ -1,6 +1,6 @@
 #!/bin/sh
 # kpm: venv, manifest, локальные пакеты и запуск.
-set -eu
+set -u
 cd "$(dirname "$0")/.." || exit 1
 root=$(pwd)
 repo=$(CDPATH= cd -- "$root/.." && pwd)
@@ -28,7 +28,8 @@ printf 'show(privet)\n' > "$tmp/proj/main.axi"
 printf 'show(hello package)\n' > "$tmp/pkgsrc/hello/main.axi"
 
 cd "$tmp/proj" || exit 1
-kpm --version >/dev/null && check version 0 || check version 1
+out=$(kpm --version 2>&1)
+[ "$out" = "kpm $(cat "$repo/VERSION")" ] && check version 0 || check version 1
 kpm init venv demo >/dev/null && check init 0 || check init 1
 [ -f axi.json ] && [ -f axi.lock ] && [ -x venv/bin/axi ] && [ -d packages ] \
   && check venv 0 || check venv 1
@@ -40,6 +41,16 @@ out=$(kpm run 2>/dev/null) && [ "$out" = "privet" ] && check run 0 || check run 
 kpm del hello >/dev/null 2>&1 && check del 0 || check del 1
 [ ! -e packages/hello ] && check removed 0 || check removed 1
 grep -q '"deps": {}' axi.json && check manifest_clean 0 || check manifest_clean 1
+
+# Обновление — только через axi --update; kpm больше не обновляет.
+out=$(kpm update 2>&1)
+code=$?
+[ "$code" -ne 0 ] && [ "$out" = "kpm: обновление через kpm отключено — используйте axi --update" ] \
+  && check update_disabled 0 || check update_disabled 1
+out=$(kpm --update 2>&1)
+code=$?
+[ "$code" -ne 0 ] && [ "$out" = "kpm: обновление через kpm отключено — используйте axi --update" ] \
+  && check dash_update_disabled 0 || check dash_update_disabled 1
 
 echo "---"
 echo "$total/$total kpm checks (fail=$fail)"

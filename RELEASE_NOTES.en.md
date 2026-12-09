@@ -1,8 +1,8 @@
-# AXI v0.8.0
+# AXI v0.9.0
 
-- The `PI` constant in the core.
-- A `kpm` hotfix.
-- Complete RU/EN documentation pairs.
+- A standalone `axi` binary without sources.
+- `std/math` with `pow` and `random`.
+- New slice forms, `pass`, and a single `axi --update` path.
 
 ### Install
 

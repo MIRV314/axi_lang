@@ -1,5 +1,6 @@
 #!/bin/sh
-# Обновление axi: локальный фейковый релиз, без сети.
+# Обновление axi: единственная команда меняет axi и kpm вместе.
+# Локальный фейковый релиз, без сети.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
@@ -20,33 +21,54 @@ check() {
 }
 
 cp ../axi "$tmp/axi"
+cp ../kpm "$tmp/kpm"
 mkdir -p "$tmp/fake"
 
-printf '#!/bin/sh\necho UPDATED\n' > "$tmp/fake/axi"
-chmod 755 "$tmp/fake/axi"
-good=$(sha256sum "$tmp/fake/axi" | awk '{print $1}')
-printf '%s  axi\n' "$good" > "$tmp/fake/SHA256SUMS"
+printf '#!/bin/sh\necho UPDATED-AXI_COMPILER\n' > "$tmp/fake/axi"
+printf '#!/bin/sh\necho UPDATED-KPM\n' > "$tmp/fake/kpm"
+chmod 755 "$tmp/fake/axi" "$tmp/fake/kpm"
+(cd "$tmp/fake" && sha256sum kpm axi > SHA256SUMS)
 
 out=$(AXI_NO_UPDATE_CHECK=1 AXI_UPDATE_DOWNLOAD="$tmp/fake" \
   "$tmp/axi" --update 2>&1)
 code=$?
-[ "$code" -eq 0 ] && [ "$out" = "axi: обновлено" ]
+[ "$code" -eq 0 ] && [ "$out" = "axi: обновлены axi и kpm" ]
 check "axi-update-ok" $?
-cmp -s "$tmp/fake/axi" "$tmp/axi"
-check "axi-update-replaced" $?
+cmp -s "$tmp/fake/axi" "$tmp/axi" && cmp -s "$tmp/fake/kpm" "$tmp/kpm"
+check "axi-update-replaced-both" $?
 
-# Подмена хэша: файл должен остаться прежним.
-cp ../axi "$tmp/axi-bad"
-printf '%s  axi\n' "$(printf '%064d' 0)" > "$tmp/fake/SHA256SUMS"
+# Загрузка с другой ФС: mv из каталога загрузки в каталог бинарника
+# должен работать через копию во временный файл рядом с целью.
+if [ -d /dev/shm ] && [ -w /dev/shm ]; then
+  mkdir -p "$tmp/cross"
+  cp ../axi "$tmp/cross/axi"
+  cp ../kpm "$tmp/cross/kpm"
+  out=$(AXI_NO_UPDATE_CHECK=1 TMPDIR=/dev/shm AXI_UPDATE_DOWNLOAD="$tmp/fake" \
+    "$tmp/cross/axi" --update 2>&1)
+  code=$?
+  [ "$code" -eq 0 ] && [ "$out" = "axi: обновлены axi и kpm" ] && \
+    cmp -s "$tmp/fake/axi" "$tmp/cross/axi" && \
+    cmp -s "$tmp/fake/kpm" "$tmp/cross/kpm"
+  check "axi-update-cross-device" $?
+else
+  echo "skip   axi-update-cross-device (нет /dev/shm)"
+fi
+
+# Подмена хэша: оба файла остаются прежними.
+mkdir -p "$tmp/bad"
+cp ../axi "$tmp/bad/axi"
+cp ../kpm "$tmp/bad/kpm"
+printf '%s  kpm\n' "$(printf '%064d' 0)" > "$tmp/fake/SHA256SUMS"
+sha256sum "$tmp/fake/axi" | sed 's|  .*|  axi|' >> "$tmp/fake/SHA256SUMS"
 out=$(AXI_NO_UPDATE_CHECK=1 AXI_UPDATE_DOWNLOAD="$tmp/fake" \
-  "$tmp/axi-bad" --update 2>&1)
+  "$tmp/bad/axi" --update 2>&1)
 code=$?
 [ "$code" -ne 0 ]
 check "axi-update-bad-hash-fails" $?
-cmp -s ../axi "$tmp/axi-bad"
-check "axi-update-bad-hash-keeps-file" $?
+cmp -s ../axi "$tmp/bad/axi" && cmp -s ../kpm "$tmp/bad/kpm"
+check "axi-update-bad-hash-keeps-both" $?
 
-out=$(AXI_NO_UPDATE_CHECK=1 "$tmp/axi-bad" --version)
+out=$(AXI_NO_UPDATE_CHECK=1 "$tmp/bad/axi" --version)
 [ "$out" = "axi $(cat ../VERSION)" ]
 check "axi-update-version" $?
 

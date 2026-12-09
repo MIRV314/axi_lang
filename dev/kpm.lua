@@ -3,7 +3,7 @@
 -- Зависимости в 1.0 задаются локальным путём или URL; реестр появится в 1.1.
 
 local kpm = {}
-local VERSION = "0.8.0"
+local VERSION = "0.9.0"
 
 local function is_windows()
   return package.config:sub(1, 1) == "\\"
@@ -281,7 +281,7 @@ end
 local function is_standalone(p)
   local f = io.open(p, "rb")
   if not f then return false end
-  local head = f:read(8192) or ""
+  local head = f:read(65536) or ""
   f:close()
   return head:find("__AXI_EMBEDDED_COMPILER__", 1, true) ~= nil
 end
@@ -289,7 +289,7 @@ end
 local function is_standalone_lua(p)
   local f = io.open(p, "rb")
   if not f then return false end
-  local head = f:read(8192) or ""
+  local head = f:read(65536) or ""
   f:close()
   return head:find("__AXI_DIST_RUNTIME", 1, true) ~= nil
 end
@@ -330,6 +330,8 @@ local function find_compiler()
   end
   fail("не нашёл автономный axi — положите kpm рядом с axi или задайте AXI_COMPILER")
 end
+
+-- Обновление выполняет только axi --update: он меняет бинарник и kpm вместе.
 
 local function load_manifest()
   if not exists("axi.json") then
@@ -495,6 +497,10 @@ local function command_run(args)
   if not shell(cmd) then os.exit(1) end
 end
 
+local function command_update()
+  fail("обновление через kpm отключено — используйте axi --update")
+end
+
 local function usage()
   io.stderr:write("kpm " .. VERSION .. "\n")
   io.stderr:write("usage: kpm init venv [name]\n")
@@ -502,6 +508,8 @@ local function usage()
   io.stderr:write("       kpm del <name>\n")
   io.stderr:write("       kpm list\n")
   io.stderr:write("       kpm run [args...]\n")
+  io.stderr:write("       kpm --version\n")
+  io.stderr:write("       обновление: axi --update\n")
   os.exit(1)
 end
 
@@ -527,6 +535,8 @@ local function main(args)
     command_list()
   elseif cmd == "run" then
     command_run(rest)
+  elseif cmd == "update" or cmd == "--update" then
+    command_update()
   else
     usage()
   end

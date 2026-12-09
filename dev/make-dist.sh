@@ -98,7 +98,7 @@ if lua.count(anchor) != 1:
 # Стандартная библиотека встраивается в рантайм каждой собранной программы:
 # установленному axi не нужна папка stdlib на диске.
 stdlib_entries = []
-for name in ("fos", "cli"):
+for name in ("fos", "cli", "math"):
     src = (root / "stdlib" / (name + ".axi")).read_text()
     if "]==]" in src or "]===[" in src:
         sys.exit("make-dist: встроенный stdlib содержит разделитель long-bracket")
@@ -336,7 +336,9 @@ dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/kpm.XXXXXX") || exit 1
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 awk 'seen { print } /^__KPM_EMBEDDED__$/ { seen = 1 }' "$0" > "$tmp/kpm.lua"
-AXI_COMPILER="$dir/axi" exec luajit "$tmp/kpm.lua" "$@"
+AXI_COMPILER="$dir/axi"
+export AXI_COMPILER
+exec luajit "$tmp/kpm.lua" "$@"
 '''
 kpm_header = kpm_header.replace("@VERSION@", version)
 
@@ -407,7 +409,7 @@ luajit "%XK_LUA%" --version
 exit /b %ERRORLEVEL%
 
 :update
-powershell -NoProfile -Command "param([string]$dir,[string]$base) $ErrorActionPreference='Stop'; if (-not $base) { $base='https://github.com/MIRV314/axi_lang/releases/latest/download' }; $tmp=Join-Path $env:TEMP ('axi-update-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $tmp | Out-Null; try { Invoke-WebRequest -Uri ($base+'/SHA256SUMS') -OutFile (Join-Path $tmp 'SHA256SUMS'); $want=(Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match '\s+axi-win\.zip$' } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1); Invoke-WebRequest -Uri ($base+'/axi-win.zip') -OutFile (Join-Path $tmp 'axi-win.zip'); $got=(Get-FileHash -Algorithm SHA256 (Join-Path $tmp 'axi-win.zip')).Hash.ToLower(); if (-not $want -or $got -ne $want.ToLower()) { throw 'SHA256 mismatch' }; $u=Join-Path $tmp 'unpacked'; Expand-Archive -Force -Path (Join-Path $tmp 'axi-win.zip') -DestinationPath $u; Copy-Item -Force (Join-Path $u 'axi-win.lua') $dir; Copy-Item -Force (Join-Path $u 'kpm-win.lua') $dir; Write-Host 'axi: обновлено' } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }" "%~dp0" "%AXI_UPDATE_DOWNLOAD%"
+powershell -NoProfile -Command "param([string]$dir,[string]$base) $ErrorActionPreference='Stop'; if (-not $base) { $base='https://github.com/MIRV314/axi_lang/releases/latest/download' }; $tmp=Join-Path $env:TEMP ('axi-update-'+[guid]::NewGuid().ToString('N')); New-Item -ItemType Directory -Force $tmp | Out-Null; try { Invoke-WebRequest -Uri ($base+'/SHA256SUMS') -OutFile (Join-Path $tmp 'SHA256SUMS'); $want=(Get-Content (Join-Path $tmp 'SHA256SUMS') | Where-Object { $_ -match '\s+axi-win\.zip$' } | ForEach-Object { ($_ -split '\s+')[0] } | Select-Object -First 1); Invoke-WebRequest -Uri ($base+'/axi-win.zip') -OutFile (Join-Path $tmp 'axi-win.zip'); $got=(Get-FileHash -Algorithm SHA256 (Join-Path $tmp 'axi-win.zip')).Hash.ToLower(); if (-not $want -or $got -ne $want.ToLower()) { throw 'SHA256 mismatch' }; $u=Join-Path $tmp 'unpacked'; Expand-Archive -Force -Path (Join-Path $tmp 'axi-win.zip') -DestinationPath $u; Copy-Item -Force (Join-Path $u 'axi-win.lua') $dir; Copy-Item -Force (Join-Path $u 'kpm-win.lua') $dir; Write-Host 'axi: обновлены axi и kpm' } finally { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }" "%~dp0" "%AXI_UPDATE_DOWNLOAD%"
 exit /b %ERRORLEVEL%
 
 :lint
@@ -419,7 +421,7 @@ set "XK_LINT_PATHS=%XK_LINT_PATHS% %1"
 goto lint_collect
 :lint_run
 if "%XK_LINT_PATHS%"=="" set "XK_LINT_PATHS=."
-powershell -NoProfile -Command "param([string]$paths) $files=@(); foreach($p in $paths.Split(' ')){ if(Test-Path $p -PathType Container){ $files += @(Get-ChildItem -Path $p -Recurse -Filter *.axi -File | Where-Object { $_.FullName -notmatch '\\\\(\\.git|dist|venv|packages)\\\\' }) } elseif(Test-Path $p){ $files += @(Get-Item $p) } }; $bad=0; foreach($f in $files){ $n=0; foreach($line in @(Get-Content $f.FullName)){ $n++; $msg=@(); if($line -match '[ \\t]+$'){ $msg+='trailing whitespace' }; if($line.Contains([char]9)){ $msg+='tab in .axi' }; $indent=($line -replace '[^ ].*$','').Length; if($line -match '[^ ]' -and $indent % 4 -ne 0){ $msg+=('indent '+$indent+' is not a multiple of 4') }; if($line -match '(func|method)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('func/method name '+$name+' is not snake_case') } }; if($line -match 'model\\s+([A-Z][A-Za-z0-9]*)\\s*:'){ $name=$Matches[1]; if($name -notmatch '^[A-Z][A-Za-z0-9]*$'){ $msg+=('model name '+$name+' is not CapWords') } }; if($line -match '(flint|str|bool|list|dict|froz|any|range)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('variable '+$name+' is not snake_case') } }; if($line -match '^\\s*export(\\s|$)'){ $msg+='export is not in the language' }; if($line -match 'std/(math|fs|json|file)([^A-Za-z0-9_]|$)'){ $msg+='removed stdlib module' }; if($line -match '(^|[^A-Za-z0-9_])(clamp|lerp|is_even)\\s*\\('){ $msg+='removed builtin' }; if($line -match '(^|[^A-Za-z0-9_])(list|dict)\\s*\\('){ $msg+='list()/dict() casts do not exist' }; foreach($m in $msg){ Write-Host ($f.FullName+':'+$n+': '+$m); $bad=1 } } }; if($bad){ exit 1 }; Write-Host ('ok lint: '+$files.Count+' files checked')" "%XK_LINT_PATHS%"
+powershell -NoProfile -Command "param([string]$paths) $files=@(); foreach($p in $paths.Split(' ')){ if(Test-Path $p -PathType Container){ $files += @(Get-ChildItem -Path $p -Recurse -Filter *.axi -File | Where-Object { $_.FullName -notmatch '\\\\(\\.git|dist|venv|packages)\\\\' }) } elseif(Test-Path $p){ $files += @(Get-Item $p) } }; $bad=0; foreach($f in $files){ $n=0; foreach($line in @(Get-Content $f.FullName)){ $n++; $msg=@(); if($line -match '[ \\t]+$'){ $msg+='trailing whitespace' }; if($line.Contains([char]9)){ $msg+='tab in .axi' }; $indent=($line -replace '[^ ].*$','').Length; if($line -match '[^ ]' -and $indent % 4 -ne 0){ $msg+=('indent '+$indent+' is not a multiple of 4') }; if($line -match '(func|method)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('func/method name '+$name+' is not snake_case') } }; if($line -match 'model\\s+([A-Z][A-Za-z0-9]*)\\s*:'){ $name=$Matches[1]; if($name -notmatch '^[A-Z][A-Za-z0-9]*$'){ $msg+=('model name '+$name+' is not CapWords') } }; if($line -match '(flint|str|bool|list|dict|froz|any|range)\\s+([A-Za-z_]\\w*)'){ $name=$Matches[2]; if($name -notmatch '^[a-z][a-z0-9_]*$'){ $msg+=('variable '+$name+' is not snake_case') } }; if($line -match '^\\s*export(\\s|$)'){ $msg+='export is not in the language' }; if($line -match 'std/(fs|json|file)([^A-Za-z0-9_]|$)'){ $msg+='removed stdlib module' }; if($line -match '(^|[^A-Za-z0-9_])(clamp|lerp|is_even)\\s*\\('){ $msg+='removed builtin' }; if($line -match '(^|[^A-Za-z0-9_])(list|dict)\\s*\\('){ $msg+='list()/dict() casts do not exist' }; foreach($m in $msg){ Write-Host ($f.FullName+':'+$n+': '+$m); $bad=1 } } }; if($bad){ exit 1 }; Write-Host ('ok lint: '+$files.Count+' files checked')" "%XK_LINT_PATHS%"
 exit /b %ERRORLEVEL%
 
 :args

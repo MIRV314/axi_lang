@@ -37,3 +37,7 @@ The public `axi lint` command checks indentation, tabs, names and removed constr
 ## v0.8.0
 
 The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pairs, and a fixed boundary between core and stdlib.
+
+## v0.9.0
+
+A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.

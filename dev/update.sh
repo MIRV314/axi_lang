@@ -1,14 +1,15 @@
-# Обновление axi из GitHub Releases.
+# Обновление axi (axi) и kpm из GitHub Releases.
 # Встраивается в dist/axi через make-dist.sh; тестируется отдельно.
 #
 # Переменные окружения:
 #   AXI_NO_UPDATE_CHECK=1   — отключить фоновую проверку версии;
 #   AXI_UPDATE_API          — URL/файл с JSON последнего релиза;
 #   AXI_UPDATE_DOWNLOAD     — URL/каталог с ассетами релиза;
+#   KPM_UPDATE_DOWNLOAD       — старое имя того же каталога;
 #   AXI_UPDATE_CACHE        — файл времени последней проверки.
 
 ku_api=${AXI_UPDATE_API:-https://api.github.com/repos/MIRV314/axi_lang/releases/latest}
-ku_download=${AXI_UPDATE_DOWNLOAD:-https://github.com/MIRV314/axi_lang/releases/latest/download}
+ku_download=${AXI_UPDATE_DOWNLOAD:-${KPM_UPDATE_DOWNLOAD:-https://github.com/MIRV314/axi_lang/releases/latest/download}}
 
 # http(s)/file — через curl, обычный путь — через cat (для тестов и зеркал).
 ku_fetch() {
@@ -68,36 +69,78 @@ ku_check() {
   return 0
 }
 
-# Скачать SHA256SUMS и axi, сверить хэш, атомарно заменить файл.
+# Копируем во временный файл рядом с целью, затем rename в пределах одного
+# каталога: обычный mv из /tmp в ~/.local/bin падает с EXDEV на другой ФС.
+ku_replace() {
+  ku_dir=$(dirname "$1")
+  ku_tmp=$(mktemp "$ku_dir/.axi-new.XXXXXX") || {
+    printf 'axi: не могу создать временный файл в %s\n' "$ku_dir" >&2
+    return 1
+  }
+  if ! cp "$2" "$ku_tmp" || ! chmod 755 "$ku_tmp" || ! mv -f "$ku_tmp" "$1"; then
+    rm -f "$ku_tmp"
+    printf 'axi: не могу заменить %s\n' "$1" >&2
+    return 1
+  fi
+}
+
+# Скачать SHA256SUMS, axi и kpm, сверить оба хэша до замены, заменить оба.
 ku_update() {
   ku_fetch "$ku_download/SHA256SUMS" "$2/SHA256SUMS" || {
     printf 'axi: не могу получить SHA256SUMS\n' >&2
     return 1
   }
-  ku_want=$(awk '$2 == "axi" { print $1; exit }' "$2/SHA256SUMS")
-  if [ -z "$ku_want" ]; then
+  ku_want_axi=$(awk '$2 == "axi" { print $1; exit }' "$2/SHA256SUMS")
+  if [ -z "$ku_want_axi" ]; then
     printf 'axi: в SHA256SUMS нет axi\n' >&2
     return 1
+  fi
+
+  ku_kpm="$(dirname "$1")/kpm"
+  ku_have_kpm=FALSE
+  if [ -e "$ku_kpm" ]; then
+    ku_want_kpm=$(awk '$2 == "kpm" { print $1; exit }' "$2/SHA256SUMS")
+    if [ -z "$ku_want_kpm" ]; then
+      printf 'axi: в SHA256SUMS нет kpm\n' >&2
+      return 1
+    fi
+    ku_have_kpm=TRUE
   fi
 
   ku_fetch "$ku_download/axi" "$2/axi.new" || {
     printf 'axi: не могу скачать axi\n' >&2
     return 1
   }
-  ku_got=$(ku_hash "$2/axi.new") || {
+  ku_got_axi=$(ku_hash "$2/axi.new") || {
     printf 'axi: нет sha256sum или shasum\n' >&2
     return 1
   }
-  if [ "$ku_got" != "$ku_want" ]; then
-    printf 'axi: не совпал SHA256, обновление отменено\n' >&2
+  if [ "$ku_got_axi" != "$ku_want_axi" ]; then
+    printf 'axi: не совпал SHA256 axi, обновление отменено\n' >&2
     return 1
   fi
 
-  chmod 755 "$2/axi.new" || return 1
-  mv -f "$2/axi.new" "$1" || {
-    printf 'axi: не могу заменить %s\n' "$1" >&2
-    return 1
-  }
-  printf 'axi: обновлено\n'
+  if [ "$ku_have_kpm" = TRUE ]; then
+    ku_fetch "$ku_download/kpm" "$2/kpm.new" || {
+      printf 'axi: не могу скачать kpm\n' >&2
+      return 1
+    }
+    ku_got_kpm=$(ku_hash "$2/kpm.new") || {
+      printf 'axi: нет sha256sum или shasum\n' >&2
+      return 1
+    }
+    if [ "$ku_got_kpm" != "$ku_want_kpm" ]; then
+      printf 'axi: не совпал SHA256 kpm, обновление отменено\n' >&2
+      return 1
+    fi
+  fi
+
+  ku_replace "$1" "$2/axi.new" || return 1
+  if [ "$ku_have_kpm" = TRUE ]; then
+    ku_replace "$ku_kpm" "$2/kpm.new" || return 1
+    printf 'axi: обновлены axi и kpm\n'
+  else
+    printf 'axi: обновлён axi\n'
+  fi
   return 0
 }
