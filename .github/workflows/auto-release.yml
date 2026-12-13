@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
-          today=$(date -u +%F)
+          now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           if [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
@@ -53,13 +53,13 @@ jobs:
               version="$v"
               break
             done <<CANDIDATES
-          $(jq -r --arg d "$today" '
+          $(jq -r --arg d "$now" '
             [.[] | select((.manual // false) != true and .date <= $d)]
             | sort_by(.date) | .[].version' .github/release-schedule.json)
           CANDIDATES
           fi
           if [ -z "$version" ]; then
-            echo "No release due on $today — nothing to do."
+            echo "No release due on $now — nothing to do."
             echo "version=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
