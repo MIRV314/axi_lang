@@ -41,3 +41,7 @@ The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pair
 ## v0.9.0
 
 A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.
+
+## v0.9.4
+
+Full async support in the core (`async` and auto-await), `std/base` with `tern`, string helpers, `render` and OOP patterns, up to ten independent diagnostics per run, and updated RU/EN documentation. Versions `0.9.1`–`0.9.3` were never released: their accumulated content is part of this release.

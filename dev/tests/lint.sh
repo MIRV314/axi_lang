@@ -47,6 +47,14 @@ check "axi-lint-bad-tab" $?
 printf '%s\n' "$out" | grep -q 'removed builtin'
 check "axi-lint-bad-builtin" $?
 
+printf 'async BadAsync():\n    pass\n' > "$tmp/async.axi"
+out=$(./axi lint "$tmp/async.axi" 2>&1)
+code=$?
+[ "$code" -ne 0 ]
+check "axi-lint-async-exit" $?
+printf '%s\n' "$out" | grep -q 'func/method name BadAsync is not snake_case'
+check "axi-lint-async-name" $?
+
 mkdir -p "$tmp/clean"
 cp "$tmp/good.axi" "$tmp/clean/a.axi"
 cp "$tmp/good.axi" "$tmp/clean/b.axi"
