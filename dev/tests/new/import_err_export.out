@@ -1,0 +1,3 @@
+NAME_ERROR: tests/new/import_err_export.axi:1
+    1 | from_lib "std/math" import nope
+                                   ^ expected exported name, found module does not export 'nope'
