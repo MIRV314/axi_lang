@@ -1,0 +1,3 @@
+SYNTAX_ERROR: tests/new/err_model_self_order.axi:3
+    3 |         self(b, a)
+                        ^ expected construct parameters in declaration order, found out of order 'a'

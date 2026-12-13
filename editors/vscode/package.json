@@ -1,0 +1,41 @@
+{
+  "name": "axi",
+  "displayName": "AXI",
+  "description": "Syntax highlighting and snippets for the AXI language",
+  "version": "0.2.0",
+  "publisher": "MIRV314",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "axi",
+        "aliases": [
+          "AXI",
+          "axi"
+        ],
+        "extensions": [
+          ".axi"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "axi",
+        "scopeName": "source.axi",
+        "path": "./syntaxes/axi.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "axi",
+        "path": "./snippets/axi.json"
+      }
+    ]
+  }
+}
