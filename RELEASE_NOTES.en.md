@@ -1,10 +1,10 @@
-# AXI v0.9.4
+# AXI v0.9.5
 
-- Full async support in the core: `async` and auto-await.
-- `std/base`: `tern`, string helpers, `render` and OOP patterns.
-- Up to ten independent diagnostics per run.
-- Updated RU/EN documentation and release calendar.
-- Versions `0.9.1`–`0.9.3` were never released: their content is part of `0.9.4`.
+- Low-level TCP sockets: `tcp_listen`, `tcp_accept`, `tcp_connect`, `tcp_read`, `tcp_write`, `tcp_set_timeout`, `tcp_close`.
+- `proc_run(argv)` — run a process without a shell; result has `code`/`out`/`err`.
+- Filesystem: `cwd`, `getenv`, `list_dir`, `make_dir`, `remove_dir`, `rename_path`, `stat_path`.
+- Bytes and time: `epoch_ms`, `random_bytes`, `chr`, `ord`.
+- Full async support from `0.9.4` and updated RU/EN documentation.
 
 ### Install
 

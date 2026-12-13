@@ -816,6 +816,20 @@ multiline `show()` remains an idea with no deadline until the next grammar
 unfreeze: in `1.x` multiline output is written with `\n` in strings and there is
 no dedicated helper in `std/base`.
 
+**D124. Low-level runtime primitives in `0.9.5`.** The core gains building
+blocks, not finished protocols: blocking IPv4 sockets (`tcp_*`), shell-free
+`proc_run(argv)`, filesystem operations (`cwd`, `getenv`, `list_dir`,
+`make_dir`, `remove_dir`, `rename_path`, `stat_path`), `epoch_ms`,
+`random_bytes`, `chr` and `ord`. HTTP, HTML, routing and TLS remain external
+packages on top of these calls; they are not part of the binary. `epoch_ms` is
+Unix time in milliseconds, `time_ms` is processor time; the names stay
+separate. `proc_run` returns `code`, `out` and `err` without an intermediate
+shell, so arguments need no manual quoting. Socket handles are plain `flint`
+values and are closed explicitly; the `async` event loop does not manage them,
+and inside an `async` function these calls block the thread. `random_bytes`
+reads `/dev/urandom` and returns exactly `n` bytes; `chr`/`ord` work with a
+single byte `0..255`.
+
 ## Documentation
 
 **D76. Where everything lives.** `docs/decisions.md` is the source of truth for

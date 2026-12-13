@@ -1,6 +1,6 @@
 # AXI cheatsheet
 
-Reference for `0.9.4`. Full docs: [English README](../README.en.md),
+Reference for `0.9.5`. Full docs: [English README](../README.en.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Russian version:
 [README](../README.md), [cheatsheet](cheatsheet.md).
@@ -11,7 +11,7 @@ Reference for `0.9.4`. Full docs: [English README](../README.en.md),
 axi file.axi [args...]         # current compiler, new model
 axi -c file.axi                # executable file.lua next to the source
 axi --tokens file.axi
-axi --version                    # axi 0.9.4
+axi --version                    # axi 0.9.5
 axi --update                      # update binary and kpm from GitHub Releases
 axi lint [path...]               # basic style rules (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/

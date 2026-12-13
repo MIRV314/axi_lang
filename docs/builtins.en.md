@@ -25,7 +25,10 @@ The prelude is imported automatically; `--no-prelude` disables it.
 | Collections | `sum(xs)`, `avg(xs)`, `keys(d)`, `values(d)`, `upk(coll)`, `sort(xs)`, `reverse(xs)`, `clear(coll)` |
 | Higher-order functions | `map(xs, f)`, `filter(xs, f)`, `reduce(xs, f, start)` |
 | Files | `read_file(path)`, `write_file(path, text)`, `file_exists(path)` |
-| Process | `args()`, `exit(code)`, `time_ms()`, `is_tty()`, `system(command)`, `timer(ms, value)` |
+| Process | `args()`, `exit(code)`, `time_ms()`, `epoch_ms()`, `is_tty()`, `system(command)`, `proc_run(argv)`, `timer(ms, value)` |
+| Filesystem | `cwd()`, `getenv(name)`, `list_dir(path)`, `make_dir(path)`, `remove_dir(path)`, `rename_path(from, to)`, `stat_path(path)` |
+| Bytes | `chr(n)`, `ord(s)`, `random_bytes(n)` |
+| TCP | `tcp_listen(host, port)`, `tcp_accept(server)`, `tcp_connect(host, port)`, `tcp_read(conn, n)`, `tcp_write(conn, data)`, `tcp_set_timeout(conn, ms)`, `tcp_close(handle)` |
 | Tests | `assert(condition, message)`, `expect(value)` |
 | Printing and input | `show(template)`, `show_err(template)`, `input(prompt)` |
 | Constant | `PI` |
@@ -116,6 +119,43 @@ ever appear, the keyword will be `fn`, not `lambda` (D115).
   There is no timer error; `ms < 0` is treated as zero. Input, files and
   `system()` remain blocking.
 
+### Low-level runtime primitives
+
+Added in `0.9.5`. These are building blocks for `std/fos`, `std/cli` and
+external packages, not replacements for them. I/O failures raise `IO_ERROR`;
+files and processes go through system calls and the shell.
+
+| Call | What it does |
+| --- | --- |
+| `cwd()` → `str` | current working directory |
+| `getenv(name)` → `str`/`NONE` | environment variable; `NONE` if unset |
+| `list_dir(path)` → `list[str]` | directory entries, including hidden ones |
+| `make_dir(path)` | create a directory (like `mkdir -p`) |
+| `remove_dir(path)` | remove a directory recursively |
+| `rename_path(from, to)` | rename or move a path |
+| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; missing path — `NONE` |
+| `proc_run(argv)` → `dict` | run without a shell: `argv` is a list of strings, the result has `code`, `out`, `err` |
+| `epoch_ms()` → `flint` | Unix time in milliseconds |
+| `random_bytes(n)` → `str` | `n` random bytes from `/dev/urandom` |
+| `chr(n)` → `str` | one byte `0..255` |
+| `ord(s)` → `flint` | code of the single byte in a string |
+
+TCP is blocking IPv4 sockets over LuaJIT FFI; HTTP, TLS and routing are built
+by external packages, not the core:
+
+| Call | What it does |
+| --- | --- |
+| `tcp_listen(host, port)` → `flint` | listening socket; `host` is `""` or `"0.0.0.0"` for all interfaces |
+| `tcp_accept(server)` → `flint` | accept a connection (blocks) |
+| `tcp_connect(host, port)` → `flint` | connect |
+| `tcp_read(conn, n)` → `str` | read up to `n` bytes; end of stream is `""` |
+| `tcp_write(conn, data)` → `flint` | write everything, return the byte count |
+| `tcp_set_timeout(conn, ms)` | read and write timeout |
+| `tcp_close(handle)` | close the socket |
+
+Handles are plain `flint` values; close them explicitly. The `async` event loop
+does not manage them: inside an `async` function these calls block the thread.
+
 ### Tests
 
 - `assert(condition, message)` — if the condition is false, `ASSERT_ERROR` with
@@ -162,7 +202,7 @@ global variables are changed directly inside `func`, `for`, and `while`, without
 
 ## Standard library
 
-Four modules are built into the working `0.9.4` distribution and imported via
+Four modules are built into the working `0.9.5` distribution and imported via
 `import_lib` / `from_lib`:
 
 | Module | Names |

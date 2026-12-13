@@ -1,6 +1,6 @@
 # AXI — шпаргалка
 
-Памятка по `0.9.4`. Полные документы: [README](../README.md),
+Памятка по `0.9.5`. Полные документы: [README](../README.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Английская версия:
 [README.en](../README.en.md), [cheatsheet.en](cheatsheet.en.md).
@@ -11,7 +11,7 @@
 axi file.axi [args...]         # текущий компилятор, новая модель
 axi -c file.axi                # исполняемый file.lua рядом с исходником
 axi --tokens file.axi
-axi --version                    # axi 0.9.4
+axi --version                    # axi 0.9.5
 axi --update                      # обновить бинарник и kpm из GitHub Releases
 axi lint [path...]               # базовые правила стиля (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/

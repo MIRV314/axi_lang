@@ -1,10 +1,10 @@
-# AXI v0.9.4
+# AXI v0.9.5
 
-- Полноценная асинхронность в ядре: `async` и авто-await.
-- `std/base`: `tern`, строковые helper'ы, `render` и ООП-паттерны.
-- До десяти независимых ошибок за запуск.
-- Обновлённая документация RU/EN и календарь релизов.
-- Версии `0.9.1`–`0.9.3` не выпускались: их содержимое вошло в `0.9.4`.
+- Низкоуровневые TCP-сокеты: `tcp_listen`, `tcp_accept`, `tcp_connect`, `tcp_read`, `tcp_write`, `tcp_set_timeout`, `tcp_close`.
+- `proc_run(argv)` — запуск процесса без shell, результат `code`/`out`/`err`.
+- Файловая система: `cwd`, `getenv`, `list_dir`, `make_dir`, `remove_dir`, `rename_path`, `stat_path`.
+- Байты и время: `epoch_ms`, `random_bytes`, `chr`, `ord`.
+- Полноценная асинхронность из `0.9.4` и обновлённая документация RU/EN.
 
 ### Установка
 

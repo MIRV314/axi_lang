@@ -23,7 +23,10 @@ Prelude подключается автоматически; `--no-prelude` от
 | Коллекции | `sum(xs)`, `avg(xs)`, `keys(d)`, `values(d)`, `upk(coll)`, `sort(xs)`, `reverse(xs)`, `clear(coll)` |
 | Функции высшего порядка | `map(xs, f)`, `filter(xs, f)`, `reduce(xs, f, start)` |
 | Файлы | `read_file(path)`, `write_file(path, text)`, `file_exists(path)` |
-| Процесс | `args()`, `exit(code)`, `time_ms()`, `is_tty()`, `system(command)`, `timer(ms, value)` |
+| Процесс | `args()`, `exit(code)`, `time_ms()`, `epoch_ms()`, `is_tty()`, `system(command)`, `proc_run(argv)`, `timer(ms, value)` |
+| Файловая система | `cwd()`, `getenv(name)`, `list_dir(path)`, `make_dir(path)`, `remove_dir(path)`, `rename_path(from, to)`, `stat_path(path)` |
+| Байты | `chr(n)`, `ord(s)`, `random_bytes(n)` |
+| TCP | `tcp_listen(host, port)`, `tcp_accept(server)`, `tcp_connect(host, port)`, `tcp_read(conn, n)`, `tcp_write(conn, data)`, `tcp_set_timeout(conn, ms)`, `tcp_close(handle)` |
 | Тесты | `assert(condition, message)`, `expect(value)` |
 | Печать и ввод | `show(template)`, `show_err(template)`, `input(prompt)` |
 | Константа | `PI` |
@@ -114,6 +117,43 @@ Prelude подключается автоматически; `--no-prelude` от
   одновременно. Ошибки таймера нет; `ms < 0` считается нулём. Ввод, файлы и
   `system()` остаются блокирующими.
 
+### Низкоуровневые runtime-примитивы
+
+Добавлены в `0.9.5`. Это строительные блоки для `std/fos`, `std/cli` и внешних
+пакетов, а не их замена. Ошибки ввода-вывода — `IO_ERROR`; работа с файлами
+и процессами идёт через системные вызовы и оболочку.
+
+| Вызов | Что делает |
+| --- | --- |
+| `cwd()` → `str` | текущий рабочий каталог |
+| `getenv(name)` → `str`/`NONE` | переменная окружения; нет переменной — `NONE` |
+| `list_dir(path)` → `list[str]` | имена в каталоге, включая скрытые |
+| `make_dir(path)` | создать каталог (как `mkdir -p`) |
+| `remove_dir(path)` | удалить каталог рекурсивно |
+| `rename_path(from, to)` | переименовать или перенести путь |
+| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; нет пути — `NONE` |
+| `proc_run(argv)` → `dict` | запуск без shell: `argv` — список строк, результат — `code`, `out`, `err` |
+| `epoch_ms()` → `flint` | миллисекунды Unix-времени |
+| `random_bytes(n)` → `str` | `n` случайных байт из `/dev/urandom` |
+| `chr(n)` → `str` | один байт `0..255` |
+| `ord(s)` → `flint` | код единственного байта строки |
+
+TCP — блокирующие сокеты IPv4 поверх LuaJIT FFI; HTTP, TLS и роутинг
+строятся внешними пакетами, а не ядром:
+
+| Вызов | Что делает |
+| --- | --- |
+| `tcp_listen(host, port)` → `flint` | слушающий сокет; `host` — `""` или `"0.0.0.0"` для всех интерфейсов |
+| `tcp_accept(server)` → `flint` | принять соединение (блокирует) |
+| `tcp_connect(host, port)` → `flint` | подключиться |
+| `tcp_read(conn, n)` → `str` | прочитать до `n` байт; конец потока — `""` |
+| `tcp_write(conn, data)` → `flint` | записать всё, вернуть число байт |
+| `tcp_set_timeout(conn, ms)` | таймаут чтения и записи |
+| `tcp_close(handle)` | закрыть сокет |
+
+Дескрипторы — обычные `flint`; закрывать их нужно явно. Event loop `async` их
+не обслуживает: внутри `async`-функции эти вызовы блокируют поток.
+
 ### Тесты
 
 - `assert(condition, message)` — если условие ложно, `ASSERT_ERROR` с
@@ -160,7 +200,7 @@ Prelude — не часть замороженного ядра v0.1, но он 
 
 ## Стандартная библиотека
 
-Четыре модуля входят в рабочую поставку `0.9.4` и подключаются через
+Четыре модуля входят в рабочую поставку `0.9.5` и подключаются через
 `import_lib` / `from_lib`:
 
 | Модуль | Имена |
