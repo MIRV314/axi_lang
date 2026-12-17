@@ -42,6 +42,10 @@ The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pair
 
 A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.
 
+## v0.9.6
+
+Runtime primitive stabilization: `list_dir` returns `IO_ERROR` for non-directories and inaccessible paths, `read_file` reports a normal `FILE_ERROR` when reading a directory, `make_dir`/`remove_dir`/`rename_path` no longer leak extra stderr, and `proc_run` cleans temporary files on failure. Documentation clarifies the `proc_run`, `random_bytes`, and `stat_path` contracts.
+
 ## v0.9.5
 
 Low-level runtime primitives: blocking TCP sockets (`tcp_*`), shell-free `proc_run`, filesystem operations (`cwd`, `getenv`, `list_dir`, `make_dir`, `remove_dir`, `rename_path`, `stat_path`), `epoch_ms`, `random_bytes`, `chr` and `ord`. RU/EN documentation updated.

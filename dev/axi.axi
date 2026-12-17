@@ -5184,7 +5184,7 @@ func write_compiled(str path, str out_lua):
 
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.9.5)
+    show(axi 0.9.6)
     exit(0)
 if len(argv) < 2:
     show_err(usage: axi [--tokens] [-c] file.axi)

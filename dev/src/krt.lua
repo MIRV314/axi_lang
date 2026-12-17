@@ -1458,8 +1458,11 @@ function krt.read_file(path)
   if not f then
     krt.fail("FILE_ERROR", "cannot read file: " .. path)
   end
-  local data = f:read("*a")
+  local data, err = f:read("*a")
   f:close()
+  if data == nil then
+    krt.fail("FILE_ERROR", "cannot read file: " .. path .. (err and (": " .. tostring(err)) or ""))
+  end
   return data
 end
 
@@ -1528,44 +1531,55 @@ local function krt_tmp_name(prefix)
 end
 function krt.list_dir(path)
   local p = tostring(path)
-  local out = krt.list({})
-  local ok, ffi = pcall(require, "ffi")
-  if ok then
-    pcall(ffi.cdef, [[
-      typedef struct __axi_dir DIR;
-      struct axi_dirent { unsigned char d_type; char d_name[256]; };
-      DIR *opendir(const char *name);
-      struct dirent *readdir(DIR *dir);
-      int closedir(DIR *dir);
-    ]])
-    -- fallback to shell when FFI struct is not portable
+  local probe = "test -d " .. krt_shell_quote(p)
+  local a, kind, code = os.execute(probe)
+  if krt_exec_status(a, kind, code) ~= 0 then
+    krt.fail("IO_ERROR", "cannot list dir: " .. p)
   end
-  local cmd = "ls -1A " .. krt_shell_quote(p) .. " 2>/dev/null"
-  local f = io.popen(cmd, "r")
+  local out = krt.list({})
+  local tmp = krt_tmp_name("ls")
+  local cmd = "ls -1A " .. krt_shell_quote(p) .. " > " .. krt_shell_quote(tmp) .. " 2>/dev/null"
+  local a2, kind2, code2 = os.execute(cmd)
+  local st = krt_exec_status(a2, kind2, code2)
+  local f = io.open(tmp, "rb")
+  if st ~= 0 then
+    if f then f:close() end
+    os.remove(tmp)
+    krt.fail("IO_ERROR", "cannot list dir: " .. p)
+  end
   if not f then
+    os.remove(tmp)
     krt.fail("IO_ERROR", "cannot list dir: " .. p)
   end
   for line in f:lines() do
     out[#out + 1] = line
   end
   f:close()
+  os.remove(tmp)
   return out
+end
+
+local function krt_exec_quiet(cmd)
+  local a, kind, code = os.execute(cmd .. " >/dev/null 2>/dev/null")
+  return krt_exec_status(a, kind, code)
+end
+
+local function krt_sh_status(cmd)
+  local full = "/bin/sh -c " .. krt_shell_quote(cmd .. " >/dev/null 2>/dev/null")
+  local a, kind, code = os.execute(full)
+  return krt_exec_status(a, kind, code)
 end
 
 function krt.make_dir(path)
   local p = tostring(path)
-  local cmd = "mkdir -p " .. krt_shell_quote(p)
-  local a, kind, code = os.execute(cmd)
-  local st = krt_exec_status(a, kind, code)
+  local st = krt_sh_status("mkdir -p " .. krt_shell_quote(p))
   if st ~= 0 then krt.fail("IO_ERROR", "cannot create dir: " .. p) end
   return krt.NONE
 end
 
 function krt.remove_dir(path)
   local p = tostring(path)
-  local cmd = "rm -rf " .. krt_shell_quote(p)
-  local a, kind, code = os.execute(cmd)
-  local st = krt_exec_status(a, kind, code)
+  local st = krt_sh_status("rm -rf " .. krt_shell_quote(p))
   if st ~= 0 then krt.fail("IO_ERROR", "cannot remove dir: " .. p) end
   return krt.NONE
 end
@@ -1576,9 +1590,7 @@ function krt.rename_path(old, new)
   local ok, err = os.rename(o, n)
   if not ok then
     -- fallback for cross-device
-    local cmd = "mv " .. krt_shell_quote(o) .. " " .. krt_shell_quote(n)
-    local a, kind, code = os.execute(cmd)
-    local st = krt_exec_status(a, kind, code)
+    local st = krt_sh_status("mv " .. krt_shell_quote(o) .. " " .. krt_shell_quote(n))
     if st ~= 0 then krt.fail("IO_ERROR", "cannot rename: " .. o .. " -> " .. n .. (err and (": " .. tostring(err)) or "")) end
   end
   return krt.NONE
@@ -2032,13 +2044,22 @@ function krt.proc_run(argv)
   local cmd = table.concat(parts, " ")
   local outp = krt_tmp_name("out")
   local errp = krt_tmp_name("err")
-  local full = cmd .. " > " .. krt_shell_quote(outp) .. " 2> " .. krt_shell_quote(errp)
-  local a, kind, code = os.execute(full)
-  local status = krt_exec_status(a, kind, code)
-  local out = krt.read_file(outp)
-  local err = krt.read_file(errp)
+  local ok, status, out, err = pcall(function()
+    -- Аргументы переданы как уже экранированные токены; os.execute всё равно
+    -- запускает их через /bin/sh -c, поэтому shell-синтаксис в самих аргументах
+    -- не исполняется, но ограничения оболочки (PATH, лимиты) сохраняются.
+    local full = cmd .. " > " .. krt_shell_quote(outp) .. " 2> " .. krt_shell_quote(errp)
+    local a, kind, code = os.execute(full)
+    local st = krt_exec_status(a, kind, code)
+    local o = krt.read_file(outp)
+    local e = krt.read_file(errp)
+    return st, o, e
+  end)
   os.remove(outp)
   os.remove(errp)
+  if not ok then
+    krt.fail("IO_ERROR", "proc_run failed: " .. tostring(status))
+  end
   local d = krt.dict()
   krt.dict_add(d, "code", status)
   krt.dict_add(d, "out", out)

@@ -121,7 +121,7 @@ ever appear, the keyword will be `fn`, not `lambda` (D115).
 
 ### Low-level runtime primitives
 
-Added in `0.9.5`. These are building blocks for `std/fos`, `std/cli` and
+Added in `0.9.6`. These are building blocks for `std/fos`, `std/cli` and
 external packages, not replacements for them. I/O failures raise `IO_ERROR`;
 files and processes go through system calls and the shell.
 
@@ -133,10 +133,10 @@ files and processes go through system calls and the shell.
 | `make_dir(path)` | create a directory (like `mkdir -p`) |
 | `remove_dir(path)` | remove a directory recursively |
 | `rename_path(from, to)` | rename or move a path |
-| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; missing path — `NONE` |
-| `proc_run(argv)` → `dict` | run without a shell: `argv` is a list of strings, the result has `code`, `out`, `err` |
+| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; missing path — `NONE` (result is `any`; bind to `dict`) |
+| `proc_run(argv)` → `dict` | run a process: `argv` is a list of strings (arguments are quoted), result has `code`, `out`, `err` |
 | `epoch_ms()` → `flint` | Unix time in milliseconds |
-| `random_bytes(n)` → `str` | `n` random bytes from `/dev/urandom` |
+| `random_bytes(n)` → `str` | `n` random bytes from `/dev/urandom` (raw-byte string; `len()` counts UTF-8 characters, not bytes) |
 | `chr(n)` → `str` | one byte `0..255` |
 | `ord(s)` → `flint` | code of the single byte in a string |
 
@@ -202,7 +202,7 @@ global variables are changed directly inside `func`, `for`, and `while`, without
 
 ## Standard library
 
-Four modules are built into the working `0.9.5` distribution and imported via
+Four modules are built into the working `0.9.6` distribution and imported via
 `import_lib` / `from_lib`:
 
 | Module | Names |

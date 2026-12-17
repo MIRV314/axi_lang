@@ -40,6 +40,10 @@
 
 Готовый автономный бинарник, `std/math` с `pow` и `random`, новые формы срезов, `pass`, единое обновление `axi --update` и синхронизированная документация RU/EN.
 
+## v0.9.6
+
+Стабилизация runtime-примитивов: `list_dir` возвращает `IO_ERROR` для не-каталога и недоступного пути, `read_file` даёт нормальную `FILE_ERROR` при чтении каталога, `make_dir`/`remove_dir`/`rename_path` не пишут лишний stderr, `proc_run` корректно чистит временные файлы при сбое. Документация уточняет контракт `proc_run`, `random_bytes` и `stat_path`.
+
 ## v0.9.5
 
 Низкоуровневые runtime-примитивы: блокирующие TCP-сокеты (`tcp_*`), `proc_run` без shell, файловые операции (`cwd`, `getenv`, `list_dir`, `make_dir`, `remove_dir`, `rename_path`, `stat_path`), `epoch_ms`, `random_bytes`, `chr` и `ord`. Документация RU/EN дополнена.
