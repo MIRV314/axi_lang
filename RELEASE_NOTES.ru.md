@@ -1,10 +1,11 @@
-# AXI v0.9.5
+# AXI v0.9.6
 
-- Низкоуровневые TCP-сокеты: `tcp_listen`, `tcp_accept`, `tcp_connect`, `tcp_read`, `tcp_write`, `tcp_set_timeout`, `tcp_close`.
-- `proc_run(argv)` — запуск процесса без shell, результат `code`/`out`/`err`.
-- Файловая система: `cwd`, `getenv`, `list_dir`, `make_dir`, `remove_dir`, `rename_path`, `stat_path`.
-- Байты и время: `epoch_ms`, `random_bytes`, `chr`, `ord`.
-- Полноценная асинхронность из `0.9.4` и обновлённая документация RU/EN.
+- Стабилизация runtime-примитивов после `0.9.5` (без новых фич).
+- `list_dir` возвращает `IO_ERROR`, если путь не каталог или недоступен.
+- `read_file` даёт нормальную `FILE_ERROR` при чтении каталога.
+- `make_dir` / `remove_dir` / `rename_path` не пишут лишний stderr перед ошибкой AXI.
+- `proc_run` безопасно очищает временные файлы при сбое.
+- Документация уточняет контракт `proc_run`, `random_bytes` и `stat_path`.
 
 ### Установка
 
