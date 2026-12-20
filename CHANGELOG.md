@@ -40,6 +40,10 @@
 
 Готовый автономный бинарник, `std/math` с `pow` и `random`, новые формы срезов, `pass`, единое обновление `axi --update` и синхронизированная документация RU/EN.
 
+## v0.9.8
+
+Fix: `IO_ERROR` and `ASYNC_ERROR` are accepted as known `trigger` categories (runtime could raise them but compiler rejected them). Docs updated.
+
 ## v0.9.7
 
 CLI: только длинные ключи. Добавлен `--help` (для `axi`, `kpm` и `axi lint`), `-c` заменён на `--compile`. Неизвестные опции (включая `-h`/`-v`/`-c`) больше не трактуются как имя файла и дают понятную ошибку с usage. Документация и тесты синхронизированы.

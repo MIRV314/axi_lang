@@ -1,6 +1,6 @@
 # AXI — шпаргалка
 
-Памятка по `0.9.7`. Полные документы: [README](../README.md),
+Памятка по `0.9.8`. Полные документы: [README](../README.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Английская версия:
 [README.en](../README.en.md), [cheatsheet.en](cheatsheet.en.md).
@@ -11,7 +11,7 @@
 axi file.axi [args...]         # текущий компилятор, новая модель
 axi --compile file.axi         # исполняемый file.lua рядом с исходником
 axi --tokens file.axi
-axi --version                    # axi 0.9.7
+axi --version                    # axi 0.9.8
 axi --update                      # обновить бинарник и kpm из GitHub Releases
 axi lint [path...]               # базовые правила стиля (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/
@@ -19,7 +19,7 @@ kpm add ./local-package             # зарегистрировать паке�
 kpm list
 kpm run                             # main.axi через venv/bin/axi
 kpm del local-package
-kpm --version                       # kpm 0.9.7
+kpm --version                       # kpm 0.9.8
 ```
 
 Из клона используйте `./axi` в корне репозитория. Замороженный `axi` v0.1
@@ -255,9 +255,9 @@ finally:                        # обязателен
 
 Категории: `SYNTAX_ERROR`, `NAME_ERROR`, `REDECLARE_ERROR`, `CONST_ERROR`,
 `TOPLEVEL_ERROR`, `TYPE_ERROR`, `SCOPE_ERROR`, `ARGCOUNT_ERROR`,
-`VALUE_ERROR`, `CONCATENATE_NOT_SUPPORT`, `FILE_ERROR`,
+`VALUE_ERROR`, `CONCATENATE_NOT_SUPPORT`, `FILE_ERROR`, `IO_ERROR`,
 `TYPE_MISMATCH_ERROR`, `PANIC_ERROR`, `RUNTIME_ERROR`, `GENERATE_ERROR`,
-`ASSERT_ERROR`, `EXPECT_ERROR`.
+`ASSERT_ERROR`, `EXPECT_ERROR`, `ASYNC_ERROR`.
 
 ## Модули, stdlib и пакеты (0.5)
 

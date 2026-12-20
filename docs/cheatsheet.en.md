@@ -1,6 +1,6 @@
 # AXI cheatsheet
 
-Reference for `0.9.7`. Full docs: [English README](../README.en.md),
+Reference for `0.9.8`. Full docs: [English README](../README.en.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Russian version:
 [README](../README.md), [cheatsheet](cheatsheet.md).
@@ -11,7 +11,7 @@ Reference for `0.9.7`. Full docs: [English README](../README.en.md),
 axi file.axi [args...]         # current compiler, new model
 axi --compile file.axi         # executable file.lua next to the source
 axi --tokens file.axi
-axi --version                    # axi 0.9.7
+axi --version                    # axi 0.9.8
 axi --update                      # update binary and kpm from GitHub Releases
 axi lint [path...]               # basic style rules (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/
@@ -19,7 +19,7 @@ kpm add ./local-package             # register in deps, copy into packages/
 kpm list
 kpm run                             # run main.axi through the venv
 kpm del local-package
-kpm --version                       # kpm 0.9.7
+kpm --version                       # kpm 0.9.8
 ```
 
 From a clone use `./axi` in the repo root. The frozen `axi` v0.1 lives in
@@ -255,9 +255,9 @@ the category is used as `error.msg`. It is caught by `trigger CATEGORY` or
 
 Categories: `SYNTAX_ERROR`, `NAME_ERROR`, `REDECLARE_ERROR`, `CONST_ERROR`,
 `TOPLEVEL_ERROR`, `TYPE_ERROR`, `SCOPE_ERROR`, `ARGCOUNT_ERROR`,
-`VALUE_ERROR`, `CONCATENATE_NOT_SUPPORT`, `FILE_ERROR`,
+`VALUE_ERROR`, `CONCATENATE_NOT_SUPPORT`, `FILE_ERROR`, `IO_ERROR`,
 `TYPE_MISMATCH_ERROR`, `PANIC_ERROR`, `RUNTIME_ERROR`, `GENERATE_ERROR`,
-`ASSERT_ERROR`, `EXPECT_ERROR`.
+`ASSERT_ERROR`, `EXPECT_ERROR`, `ASYNC_ERROR`.
 
 ## Modules, stdlib and packages (0.5)
 

@@ -1,6 +1,6 @@
 # AXI
 
-[![release v0.9.7](https://img.shields.io/badge/release-v0.9.7-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v0.9.7)
+[![release v0.9.8](https://img.shields.io/badge/release-v0.9.8-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v0.9.8)
 
 [Русская версия](README.md) · [Releases](https://github.com/MIRV314/axi_lang/releases) · [Release calendar](docs/release-plan.en.md)
 
@@ -12,7 +12,7 @@ and compiles itself. It reports up to 10 independent errors per run, one per lin
 
 AXI is neither Axis nor Axiom: it is a separate language name.
 
-Current version: **0.9.7**. Version history is in [CHANGELOG.en.md](CHANGELOG.en.md); see the [release calendar](docs/release-plan.en.md).
+Current version: **0.9.8**. Version history is in [CHANGELOG.en.md](CHANGELOG.en.md); see the [release calendar](docs/release-plan.en.md).
 
 ## Installation
 
@@ -21,10 +21,10 @@ LuaJIT is the only requirement (`luajit` must be in `PATH`).
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MIRV314/axi_lang/main/install-auto.sh | sh
 # or from a clone: sh install.sh
-axi --version                     # axi 0.9.7
+axi --version                     # axi 0.9.8
 axi --update                      # update binary and kpm from GitHub Releases
 axi lint [path...]               # basic style rules
-kpm --version                     # kpm 0.9.7
+kpm --version                     # kpm 0.9.8
 ```
 
 The ready binary sits in the repository root (`./axi`) and in the
@@ -38,7 +38,7 @@ filesystems. On Windows, the files from `axi-win.zip` are updated. The
 automatic version check runs once a day and only in a terminal; disable it with
 `AXI_NO_UPDATE_CHECK=1`. `kpm update` is gone: `kpm` no longer updates itself.
 
-Both POSIX installers place `axi` and `kpm`. `kpm --version` reports `0.9.7`.
+Both POSIX installers place `axi` and `kpm`. `kpm --version` reports `0.9.8`.
 
 ## Your first program
 
@@ -133,7 +133,7 @@ and hash in `axi.lock`. A URL can be used instead of a path. Packages land in
 | Complete small projects | [examples/README.en.md](examples/README.en.md) |
 | Build and test instructions | "For developers" below |
 
-History: `v0.9.0` (9 December 2026). The current release is `v0.9.7`. The official `v1.0.0` is published separately on request; from `1.0` the binary and grammar will be frozen.
+History: `v0.9.0` (9 December 2026). The current release is `v0.9.8`. The official `v1.0.0` is published separately on request; from `1.0` the binary and grammar will be frozen.
 
 
 ## For developers

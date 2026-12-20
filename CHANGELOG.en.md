@@ -42,6 +42,10 @@ The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pair
 
 A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.
 
+## v0.9.8
+
+Fix: `IO_ERROR` and `ASYNC_ERROR` are accepted as known `trigger` categories (the runtime could raise them but the compiler rejected them). Docs updated.
+
 ## v0.9.7
 
 CLI: long options only. Added `--help` (for `axi`, `kpm`, and `axi lint`); `-c` was replaced with `--compile`. Unknown options (including `-h`/`-v`/`-c`) are no longer treated as file names and now produce a clear error with usage. Docs and tests were synchronized.

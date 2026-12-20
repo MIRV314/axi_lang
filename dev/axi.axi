@@ -1088,13 +1088,13 @@ func error_schema() -> dict:
 func is_error_category(str c) -> bool:
     if c == "ANY_ERROR" OR c == "ARGCOUNT_ERROR" OR c == "ASSERT_ERROR":
         return TRUE
-    if c == "CONST_ERROR" OR c == "EXPECT_ERROR" OR c == "FILE_ERROR":
+    if c == "ASYNC_ERROR" OR c == "CONST_ERROR" OR c == "EXPECT_ERROR":
         return TRUE
-    if c == "NAME_ERROR" OR c == "RUNTIME_ERROR" OR c == "TYPE_ERROR":
+    if c == "FILE_ERROR" OR c == "IO_ERROR" OR c == "NAME_ERROR":
+        return TRUE
+    if c == "PANIC_ERROR" OR c == "RUNTIME_ERROR" OR c == "TYPE_ERROR":
         return TRUE
     if c == "TYPE_MISMATCH_ERROR" OR c == "VALUE_ERROR":
-        return TRUE
-    if c == "PANIC_ERROR":
         return TRUE
     return FALSE
 
@@ -5187,7 +5187,7 @@ func axi_usage() -> str:
 
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.9.7)
+    show(axi 0.9.8)
     exit(0)
 if len(argv) >= 2 AND argv[1] == "--help":
     show({axi_usage()})
