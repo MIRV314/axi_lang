@@ -6,6 +6,14 @@
 #   AXI_LINT_LIBRARY=1  — только определить kl_lint(), не запускать.
 
 kl_lint() {
+  # Опция --help обрабатывается здесь, чтобы lint не пытался открыть файл "--help".
+  for kl_arg in "$@"; do
+    if [ "$kl_arg" = "--help" ]; then
+      echo "usage: axi lint [--help] [path ...]"
+      return 0
+    fi
+  done
+
   kl_status=0
   if [ $# -eq 0 ]; then
     set -- .

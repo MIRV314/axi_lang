@@ -3,7 +3,7 @@
 -- Зависимости в 1.0 задаются локальным путём или URL; реестр появится в 1.1.
 
 local kpm = {}
-local VERSION = "0.9.6"
+local VERSION = "0.9.7"
 
 local function is_windows()
   return package.config:sub(1, 1) == "\\"
@@ -501,23 +501,41 @@ local function command_update()
   fail("обновление через kpm отключено — используйте axi --update")
 end
 
-local function usage()
-  io.stderr:write("kpm " .. VERSION .. "\n")
-  io.stderr:write("usage: kpm init venv [name]\n")
-  io.stderr:write("       kpm add <path|url> [name]\n")
-  io.stderr:write("       kpm del <name>\n")
-  io.stderr:write("       kpm list\n")
-  io.stderr:write("       kpm run [args...]\n")
-  io.stderr:write("       kpm --version\n")
-  io.stderr:write("       обновление: axi --update\n")
-  os.exit(1)
+local function usage(stream)
+  local out = stream or io.stderr
+  out:write("kpm " .. VERSION .. "\n")
+  out:write("usage: kpm --help\n")
+  out:write("       kpm --version\n")
+  out:write("       kpm init venv [name]\n")
+  out:write("       kpm add <path|url> [name]\n")
+  out:write("       kpm del <name>\n")
+  out:write("       kpm list\n")
+  out:write("       kpm run [args...]\n")
+  out:write("       обновление: axi --update\n")
+  if out == io.stderr then os.exit(1) end
 end
 
 local function main(args)
   local cmd = args[1]
-  if not cmd or cmd == "--version" then
+  if not cmd then
+    usage(io.stderr)
+    return
+  end
+  if cmd == "--version" then
     print("kpm " .. VERSION)
-    if not cmd then usage() end
+    return
+  end
+  if cmd == "--help" then
+    usage(io.stdout)
+    return
+  end
+  if cmd == "--update" then
+    command_update()
+    return
+  end
+  if cmd:sub(1, 1) == "-" then
+    io.stderr:write("kpm: unknown option: " .. cmd .. "\n")
+    usage(io.stderr)
     return
   end
   local rest = {}
@@ -538,7 +556,7 @@ local function main(args)
   elseif cmd == "update" or cmd == "--update" then
     command_update()
   else
-    usage()
+    fail("неизвестная команда: " .. cmd)
   end
 end
 

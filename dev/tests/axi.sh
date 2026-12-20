@@ -100,17 +100,17 @@ for f in tests/cases/*.axi; do
   check "$name" $((1 - ok))
 done
 
-# -c: axi пишет .lua рядом с исходником, файл исполняется без исходника.
+# --compile: axi пишет .lua рядом с исходником, файл исполняется без исходника.
 cp tests/cases/hello.axi "$tmp/hello.axi"
-./axiom axi.axi -c "$tmp/hello.axi" > /dev/null 2>&1
+./axiom axi.axi --compile "$tmp/hello.axi" > /dev/null 2>&1
 code=$?
 if [ "$code" -eq 0 ] && [ -f "$tmp/hello.lua" ]; then
   luajit "$tmp/hello.lua" > "$tmp/hello.got" 2>&1
   code=$?
   diff -q tests/cases/hello.out "$tmp/hello.got" > /dev/null 2>&1
-  check "compile-c" $?
+  check "compile" $?
 else
-  check "compile-c" 1
+  check "compile" 1
 fi
 
 # --tokens: лексер axi печатает токены с позициями.

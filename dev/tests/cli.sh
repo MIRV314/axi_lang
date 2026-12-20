@@ -1,5 +1,5 @@
 #!/bin/sh
-# CLI v0.1: -c (сборка .lua), --emit-lua, аргументы, stdin.
+# CLI: --compile (сборка .lua), --emit-lua, аргументы, stdin.
 set -u
 cd "$(dirname "$0")/.." || exit 1
 
@@ -19,9 +19,9 @@ check() {
   fi
 }
 
-# 1. -c собирает исполняемый .lua рядом с исходником.
+# 1. --compile собирает исполняемый .lua рядом с исходником.
 cp ../examples/hello.axi "$tmp/hello.axi"
-./axiom -c "$tmp/hello.axi"
+./axiom --compile "$tmp/hello.axi"
 direct=$(./axiom "$tmp/hello.axi")
 compiled=$("$tmp/hello.lua")
 [ -x "$tmp/hello.lua" ] && [ "$direct" = "$compiled" ]
@@ -33,24 +33,24 @@ emitted=$(luajit "$tmp/emitted.lua")
 head -1 "$tmp/emitted.lua" | grep -q '^#!/usr/bin/env luajit$' && [ "$direct" = "$emitted" ]
 check "emit-lua" $?
 
-# 3. args()[0] — исходник, дальше аргументы; совпадает у run и -c.
+# 3. args()[0] — исходник, дальше аргументы; совпадает у run и --compile.
 cat > "$tmp/args.axi" <<'EOF'
 for x in args():
     show({x})
 EOF
 direct=$(./axiom "$tmp/args.axi" один два)
-./axiom -c "$tmp/args.axi"
+./axiom --compile "$tmp/args.axi"
 compiled=$("$tmp/args.lua" один два)
 [ "$direct" = "$compiled" ]
 check "args" $?
 
-# 4. # stdin: работает и в -c.
+# 4. # stdin: работает и в --compile.
 cat > "$tmp/read.axi" <<'EOF'
 # stdin: строка
 show({input(> )})
 EOF
 direct=$(./axiom "$tmp/read.axi")
-./axiom -c "$tmp/read.axi"
+./axiom --compile "$tmp/read.axi"
 compiled=$("$tmp/read.lua")
 [ "$direct" = "$compiled" ]
 check "stdin-compiled" $?
@@ -60,7 +60,7 @@ cat > "$tmp/self.axi" <<'EOF'
 list xs = [1, "два"]
 flint n = xs[1] + 1
 EOF
-./axiom -c "$tmp/self.axi"
+./axiom --compile "$tmp/self.axi"
 cp "$tmp/self.lua" "$tmp/self_only.lua"
 rm -f "$tmp/self.axi" "$tmp/self.lua"
 out=$("$tmp/self_only.lua" 2>&1)
@@ -87,10 +87,10 @@ out=$(./axi "$tmp/feat.axi")
 [ "$out" = "2" ]
 check "axi-wrapper" $?
 
-./axi -c "$tmp/feat.axi"
+./axi --compile "$tmp/feat.axi"
 out=$("$tmp/feat.lua")
 [ "$out" = "2" ]
-check "axi-compile-c" $?
+check "axi-compile" $?
 
 # 8. Версии эталона и axi.
 out=$(./axiom --version)
@@ -98,7 +98,24 @@ out=$(./axiom --version)
 check "axiom-version" $?
 out=$(./axi --version)
 [ "$out" = "axi $(cat ../VERSION)" ]
-check "axiom-version" $?
+check "axi-version" $?
+
+# 8.1 --help и unknown option.
+out=$(./axi --help 2>&1)
+code=$?
+printf '%s
+' "$out" | grep -q 'usage: axi' && [ "$code" -eq 0 ]
+check "axi-help" $?
+out=$(./axi --nope 2>&1)
+code=$?
+printf '%s
+' "$out" | grep -q 'unknown option: --nope' && [ "$code" -eq 1 ]
+check "axi-unknown-option" $?
+out=$(./axi -c "$tmp/feat.axi" 2>&1)
+code=$?
+printf '%s
+' "$out" | grep -q 'use --compile' && [ "$code" -eq 1 ]
+check "axi-short-c-rejected" $?
 
 # 8a. Забытую подстановку в show() нужно объяснять, а не ругаться на ')'.
 cat > "$tmp/nobrace.axi" <<'EOF'

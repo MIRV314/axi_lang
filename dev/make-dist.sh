@@ -18,7 +18,7 @@ command -v luajit >/dev/null 2>&1 || {
 }
 
 echo "dist: пересобираем axi.lua ..."
-"$root/axiom" -c "$root/axi.axi"
+"$root/axiom" --compile "$root/axi.axi"
 mkdir -p "$repo/dist"
 
 # Документы копируются до сборки архивов, чтобы VERSION/CHANGELOG внутри
@@ -137,7 +137,7 @@ hook = r'''if arg[1] == "--run-generated" then
     local si = 2
     while si <= #saved do
       local a = saved[si]
-      if a == "--tokens" or a == "-c" or a == "--emit-lua"
+      if a == "--tokens" or a == "--compile" or a == "--emit-lua"
          or a == "--no-prelude" or a == "--run-generated" then
         si = si + 1
       else
@@ -191,10 +191,10 @@ for axi_a in "$@"; do
   case $axi_a in
     --no-cache) axi_no_cache=1 ;;
     --tokens) axi_mode=tokens ;;
-    -c) axi_mode=compile ;;
+    --compile) axi_mode=compile ;;
     --emit-lua) axi_mode=emit ;;
     --no-prelude) axi_flags="$axi_flags --no-prelude" ;;
-    --version|--update) axi_mode=meta ;;
+    --version|--update|--help) axi_mode=meta ;;
     lint|--lint) axi_mode=lint ;;
     -*) ;;
     *) axi_src=$axi_a; axi_src_i=$axi_i; break ;;
@@ -260,6 +260,9 @@ awk 'seen { print } /^__AXI_EMBEDDED_COMPILER__$/ { seen = 1 }' "$0" > "$tmp/com
 if [ "${1-}" = "--version" ]; then
   exec luajit "$tmp/compiler.lua" --version
 fi
+if [ "${1-}" = "--help" ]; then
+  exec luajit "$tmp/compiler.lua" --help
+fi
 if [ "${1-}" = "--update" ]; then
   ku_update "$0" "$tmp"
   exit $?
@@ -279,15 +282,24 @@ while [ $# -gt 0 ]; do
   case $1 in
     --no-cache) shift ;;
     --tokens) flags="$flags --tokens"; mode=tokens; shift ;;
-    -c) flags="$flags -c"; mode=compile; shift ;;
+    --compile) flags="$flags --compile"; mode=compile; shift ;;
     --emit-lua) flags="$flags --emit-lua"; mode=emit; shift ;;
     --no-prelude) flags="$flags --no-prelude"; shift ;;
+    --run-generated) flags="$flags --run-generated"; shift ;;
+    -c)
+      echo "unknown option: -c (use --compile)" >&2
+      echo "usage: axi [--help|--version|--update|lint|--tokens|--compile|--emit-lua|--no-prelude|--run-generated] file.axi" >&2
+      exit 1 ;;
+    -*)
+      echo "unknown option: $1" >&2
+      echo "usage: axi [--help|--version|--update|lint|--tokens|--compile|--emit-lua|--no-prelude|--run-generated] file.axi" >&2
+      exit 1 ;;
     *) src=$1; shift; break ;;
   esac
 done
 
 if [ -z "$src" ]; then
-  echo "usage: axi [--version|--update|lint|--tokens|-c] file.axi" >&2
+  echo "usage: axi [--help|--version|--update|lint|--tokens|--compile|--emit-lua|--no-prelude|--run-generated] file.axi" >&2
   exit 1
 fi
 
@@ -374,6 +386,7 @@ set "XK_SRC="
 :scan
 if "%~1"=="" goto usage
 if "%~1"=="--version" goto version
+if "%~1"=="--help" goto help
 if "%~1"=="--update" goto update
 if "%~1"=="lint" goto lint
 if "%~1"=="--lint" goto lint
@@ -382,11 +395,16 @@ if "%~1"=="--no-prelude" (
   shift
   goto scan
 )
-if "%~1"=="-c" (
+if "%~1"=="--compile" (
   set "XK_MODE=compile"
-  set "XK_FLAGS=%XK_FLAGS% -c"
+  set "XK_FLAGS=%XK_FLAGS% --compile"
   shift
   goto scan
+)
+if "%~1"=="-c" (
+  echo unknown option: -c ^(use --compile^) 1>&2
+  echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
+  exit /b 1
 )
 if "%~1"=="--tokens" (
   set "XK_MODE=tokens"
@@ -399,6 +417,18 @@ if "%~1"=="--emit-lua" (
   set "XK_FLAGS=%XK_FLAGS% --emit-lua"
   shift
   goto scan
+)
+echo %~1 | findstr /b "-" >nul
+if not errorlevel 1 (
+  echo unknown option: %~1 1>&2
+  echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
+  exit /b 1
+)
+echo %~1 | findstr /b "-" >nul
+if not errorlevel 1 (
+  echo unknown option: %~1 1>&2
+  echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
+  exit /b 1
 )
 set "XK_SRC=%~1"
 shift
@@ -510,13 +540,12 @@ exit /b 1
 
 for name, text in [
     ("axi.cmd", axi_cmd),
-    ("axi.cmd", axi_cmd),
     ("kpm.cmd", kpm_cmd),
     ("install-win.cmd", install_win_cmd),
 ]:
     (repo / "dist" / name).write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
 
-win_assets = ["axi-win.lua", "axi.cmd", "axi.cmd", "kpm-win.lua",
+win_assets = ["axi-win.lua", "axi.cmd", "kpm-win.lua",
               "kpm.cmd", "install-win.cmd", "README.md", "LICENSE", "NOTICE",
               "VERSION", "CHANGELOG.md"]
 # Фиксируем время и атрибуты: иначе mtime перезаписанных файлов попадает в zip,

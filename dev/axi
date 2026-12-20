@@ -17,7 +17,7 @@ esac
 # его исходника или рантайма. Без этого каждый запуск стоил ~100 мс.
 cache="$root/axi.lua"
 if [ ! -f "$cache" ] || [ "$root/axi.axi" -nt "$cache" ] || [ "$root/src/krt.lua" -nt "$cache" ]; then
-  "$root/axiom" -c "$root/axi.axi" >/dev/null 2>&1 || exit $?
+  "$root/axiom" --compile "$root/axi.axi" >/dev/null 2>&1 || exit $?
 fi
 
 if [ $# -eq 0 ]; then
@@ -25,13 +25,17 @@ if [ $# -eq 0 ]; then
 fi
 
 case "$1" in
+  --help)
+    luajit "$cache" --help
+    exit $?
+    ;;
   --version)
     luajit "$cache" --version
     exit $?
     ;;
-  -c)
+  --compile)
     shift
-    luajit "$cache" -c "$@"
+    luajit "$cache" --compile "$@"
     code=$?
     if [ "$code" -eq 0 ] && [ $# -ge 1 ]; then
       case "$1" in
@@ -40,7 +44,10 @@ case "$1" in
     fi
     exit "$code"
     ;;
-  --tokens|--emit-lua|--no-prelude)
+  --tokens|--emit-lua|--no-prelude|--run-generated)
+    exec luajit "$cache" "$@"
+    ;;
+  -*)
     exec luajit "$cache" "$@"
     ;;
 esac

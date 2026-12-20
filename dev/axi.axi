@@ -5182,12 +5182,18 @@ func write_compiled(str path, str out_lua):
 
 # ---------- CLI ----------
 
+func axi_usage() -> str:
+    return "usage: axi [--help|--version|--update|lint|--tokens|--compile|--emit-lua|--no-prelude|--run-generated] file.axi"
+
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.9.6)
+    show(axi 0.9.7)
+    exit(0)
+if len(argv) >= 2 AND argv[1] == "--help":
+    show({axi_usage()})
     exit(0)
 if len(argv) < 2:
-    show_err(usage: axi [--tokens] [-c] file.axi)
+    show_err({axi_usage()})
     exit(1)
 
 func parse_cli(list av, flint start) -> dict:
@@ -5201,7 +5207,7 @@ func parse_cli(list av, flint start) -> dict:
         if cur == "--tokens":
             m = "tokens"
             step = 1
-        elif cur == "-c":
+        elif cur == "--compile":
             m = "compile"
             step = 1
         elif cur == "--emit-lua":
@@ -5213,6 +5219,14 @@ func parse_cli(list av, flint start) -> dict:
         elif cur == "--no-prelude":
             use_prelude = FALSE
             step = 1
+        elif cur == "-c":
+            show_err(unknown option: -c, use --compile)
+            show_err({axi_usage()})
+            exit(1)
+        elif len(cur) > 0 AND cur[0] == "-":
+            show_err(unknown option: {cur})
+            show_err({axi_usage()})
+            exit(1)
         else:
             scan = FALSE
         i += step
@@ -5223,7 +5237,7 @@ str mode = cli.take("mode")
 flint ai = cli.take("index")
 bool use_prelude = cli.take("prelude")
 if ai >= len(argv):
-    show_err(usage: axi [--tokens] [-c] file.axi)
+    show_err({axi_usage()})
     exit(1)
 
 str path = argv[ai]

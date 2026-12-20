@@ -1,6 +1,6 @@
 # AXI
 
-[![release v0.9.6](https://img.shields.io/badge/release-v0.9.6-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v0.9.6)
+[![release v0.9.7](https://img.shields.io/badge/release-v0.9.7-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v0.9.7)
 
 [English](README.en.md) · [Релизы](https://github.com/MIRV314/axi_lang/releases) · [Календарь релизов](docs/release-plan.md)
 
@@ -12,7 +12,7 @@ AXI — небольшой статически типизированный я�
 
 AXI — не Axis и не Axiom: это отдельное имя языка.
 
-Текущая версия — **0.9.6**. История версий — в [CHANGELOG.md](CHANGELOG.md), календарь — в [docs/release-plan.md](docs/release-plan.md).
+Текущая версия — **0.9.7**. История версий — в [CHANGELOG.md](CHANGELOG.md), календарь — в [docs/release-plan.md](docs/release-plan.md).
 
 ## Установка
 
@@ -21,10 +21,10 @@ AXI — не Axis и не Axiom: это отдельное имя языка.
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MIRV314/axi_lang/main/install-auto.sh | sh
 # или из клона: sh install.sh
-axi --version                     # axi 0.9.6
+axi --version                     # axi 0.9.7
 axi --update                      # обновить бинарник и kpm из GitHub Releases
 axi lint [path...]               # базовые правила стиля
-kpm --version                     # kpm 0.9.6
+kpm --version                     # kpm 0.9.7
 ```
 
 Готовый бинарник лежит в корне репозитория (`./axi`) и в
@@ -39,7 +39,7 @@ kpm --version                     # kpm 0.9.6
 происходит раз в сутки только в терминале; отключить её можно через
 `AXI_NO_UPDATE_CHECK=1`. `kpm update` убран: `kpm` больше не обновляется сам.
 
-Оба POSIX-установщика ставят `axi` и `kpm`. `kpm --version` показывает `0.9.6`.
+Оба POSIX-установщика ставят `axi` и `kpm`. `kpm --version` показывает `0.9.7`.
 
 ## Первая программа
 
@@ -58,7 +58,7 @@ axi hello.axi
 4
 ```
 
-Компиляция и запуск — одна команда. `axi -c hello.axi` оставит рядом
+Компиляция и запуск — одна команда. `axi --compile hello.axi` оставит рядом
 `hello.lua`, `axi --tokens hello.axi` покажет токены.
 
 ## Основы за пять минут
@@ -133,7 +133,7 @@ kpm run                    # main.axi через venv/bin/axi
 | Посмотреть законченные примеры | [examples/README.md](examples/README.md) |
 | Собирать и тестировать | раздел «Для разработчика» ниже |
 
-История: `v0.9.0` (9 декабря 2026). Текущий релиз — `v0.9.6`. Официальный `v1.0.0` публикуется отдельно по команде; с `1.0` бинарник и грамматика будут заморожены.
+История: `v0.9.0` (9 декабря 2026). Текущий релиз — `v0.9.7`. Официальный `v1.0.0` публикуется отдельно по команде; с `1.0` бинарник и грамматика будут заморожены.
 
 
 ## Для разработчика

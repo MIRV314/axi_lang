@@ -1,7 +1,7 @@
 #!/usr/bin/env luajit
 -- axiom — запуск программы на AXI: компиляция в Lua и сразу luajit.
 --   axi file.axi [args...]
---   axi -c file.axi              (собрать самодостаточный file.lua)
+--   axiom --compile file.axi     (собрать самодостаточный file.lua)
 --   axi --emit-lua file.axi      (для отладки, печатает Lua)
 
 local this = arg[0] or "axiom"
@@ -102,15 +102,22 @@ local src_path
 local prog_args = {}
 
 local i = 1
+if arg[1] == "--help" then
+  io.write("usage: axiom [--help|--version|--compile|--emit-lua] file.axi [args...]\n")
+  os.exit(0)
+end
+
 if arg[1] == "--emit-lua" then
   emit_lua = true
   i = 2
-elseif arg[1] == "-c" then
+elseif arg[1] == "--compile" then
   compile_only = true
   i = 2
+elseif arg[1] and arg[1]:sub(1,1) == '-' then
+  die("unknown option: " .. arg[1] .. (arg[1] == '-c' and " (use --compile)" or ""))
 end
 src_path = arg[i]
-if not src_path then die("usage: axiom [-c] file.axi [args...]") end
+if not src_path then die("usage: axiom [--help|--version|--compile|--emit-lua] file.axi [args...]") end
 for j = i + 1, #arg do prog_args[#prog_args + 1] = arg[j] end
 
 local src = read_file(src_path)
