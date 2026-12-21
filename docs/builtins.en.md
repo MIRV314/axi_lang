@@ -103,7 +103,7 @@ ever appear, the keyword will be `fn`, not `lambda` (D115).
 - `read_file(path)` — the whole file; no file — `FILE_ERROR`.
 - `write_file(path, text)` — overwrite completely, `bool`; error —
   `FILE_ERROR`.
-- `file_exists(path)` → `bool`.
+- `file_exists(path)` → `bool` (returns `TRUE` for both files and directories).
 - `args()` → `list[str]`: `[0]` is the path to the source, followed by the arguments.
 - `exit(code)` — terminate the program.
 - `time_ms()` — processor time in milliseconds.
@@ -129,12 +129,12 @@ files and processes go through system calls and the shell.
 | --- | --- |
 | `cwd()` → `str` | current working directory |
 | `getenv(name)` → `str`/`NONE` | environment variable; `NONE` if unset |
-| `list_dir(path)` → `list[str]` | directory entries, including hidden ones |
+| `list_dir(path)` → `list[str]` | directory entries, including hidden ones; missing/inaccessible/not-a-directory → `IO_ERROR` |
 | `make_dir(path)` | create a directory (like `mkdir -p`) |
-| `remove_dir(path)` | remove a directory recursively |
+| `remove_dir(path)` | remove a path recursively (like `rm -rf`: removes a directory or a regular file) |
 | `rename_path(from, to)` | rename or move a path |
-| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; missing path — `NONE` (result is `any`; bind to `dict`) |
-| `proc_run(argv)` → `dict` | run a process: `argv` is a list of strings (arguments are quoted), result has `code`, `out`, `err` |
+| `stat_path(path)` → `dict`/`NONE` | `size`, `is_dir`, `is_file`, `mtime_ms`; missing path — `NONE` (result is typed as `any`: a direct `dict s = stat_path(p)` binding fails on `NONE`) |
+| `proc_run(argv)` → `dict` | run a process: `argv` is a list of strings (arguments are quoted), result has `code`, `out`, `err`; execution goes through `/bin/sh -c`, so shell limits still apply |
 | `epoch_ms()` → `flint` | Unix time in milliseconds |
 | `random_bytes(n)` → `str` | `n` random bytes from `/dev/urandom` (raw-byte string; `len()` counts UTF-8 characters, not bytes) |
 | `chr(n)` → `str` | one byte `0..255` |
