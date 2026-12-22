@@ -424,12 +424,6 @@ if not errorlevel 1 (
   echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
   exit /b 1
 )
-echo %~1 | findstr /b "-" >nul
-if not errorlevel 1 (
-  echo unknown option: %~1 1>&2
-  echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
-  exit /b 1
-)
 set "XK_SRC=%~1"
 shift
 goto args
@@ -482,13 +476,8 @@ del "%XK_TMP%" >nul 2>&1
 exit /b 1
 
 :usage
-echo usage: axi [--version|--update|lint|--tokens|-c|--emit-lua] file.axi [args...] 1>&2
+echo usage: axi [--help^|--version^|--update^|lint^|--tokens^|--compile^|--emit-lua^|--no-prelude^|--run-generated] file.axi [args...] 1>&2
 exit /b 1
-'''
-
-axi_cmd = r'''@echo off
-call "%~dp0axi.cmd" %*
-exit /b %ERRORLEVEL%
 '''
 
 install_win_cmd = r'''@echo off
@@ -513,8 +502,6 @@ copy /Y "%SRC%axi-win.lua" "%DEST%\axi-win.lua" >nul
 if errorlevel 1 goto fail
 copy /Y "%SRC%axi.cmd" "%DEST%\axi.cmd" >nul
 if errorlevel 1 goto fail
-copy /Y "%SRC%axi.cmd" "%DEST%\axi.cmd" >nul
-if errorlevel 1 goto fail
 copy /Y "%SRC%kpm-win.lua" "%DEST%\kpm-win.lua" >nul
 if errorlevel 1 goto fail
 copy /Y "%SRC%kpm.cmd" "%DEST%\kpm.cmd" >nul
@@ -530,7 +517,7 @@ if errorlevel 1 echo install: could not update PATH; add %DEST% manually
 if errorlevel 1 goto fail
 
 echo axi installed.
-echo   commands: %DEST%\axi.cmd and %DEST%\axi.cmd
+echo   command: %DEST%\axi.cmd
 exit /b 0
 
 :fail
