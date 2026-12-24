@@ -3,7 +3,7 @@
 -- Зависимости в 1.0 задаются локальным путём или URL; реестр появится в 1.1.
 
 local kpm = {}
-local VERSION = "0.9.8"
+local VERSION = "1.0.0"
 
 local function is_windows()
   return package.config:sub(1, 1) == "\\"

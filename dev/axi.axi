@@ -5187,7 +5187,7 @@ func axi_usage() -> str:
 
 list argv = args()
 if len(argv) >= 2 AND argv[1] == "--version":
-    show(axi 0.9.8)
+    show(axi 1.0.0)
     exit(0)
 if len(argv) >= 2 AND argv[1] == "--help":
     show({axi_usage()})

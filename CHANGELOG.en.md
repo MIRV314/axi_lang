@@ -42,6 +42,12 @@ The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pair
 
 A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.
 
+## v1.0.0
+
+Official AXI release. The language binary and grammar are frozen: after 1.0, only bug fixes and growth through external `kpm` packages are allowed (no new features in core or std).
+
+Includes 0.9.5–0.9.8 stabilization: low-level runtime primitives (TCP/proc/FS/bytes/time), long-option CLI (`--help`, `--compile`, etc.), runtime fixes (`list_dir/read_file/make_dir/remove_dir/rename_path/proc_run`), `IO_ERROR`/`ASYNC_ERROR` accepted in `trigger`, and clarified contracts in docs.
+
 ## v0.9.8
 
 Fix: `IO_ERROR` and `ASYNC_ERROR` are accepted as known `trigger` categories (the runtime could raise them but the compiler rejected them). Docs updated.

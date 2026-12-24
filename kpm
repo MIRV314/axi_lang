@@ -1,5 +1,5 @@
 #!/bin/sh
-# kpm 0.9.8 — менеджер пакетов AXI.
+# kpm 1.0.0 — менеджер пакетов AXI.
 set -eu
 dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/kpm.XXXXXX") || exit 1
@@ -14,7 +14,7 @@ __KPM_EMBEDDED__
 -- Зависимости в 1.0 задаются локальным путём или URL; реестр появится в 1.1.
 
 local kpm = {}
-local VERSION = "0.9.8"
+local VERSION = "1.0.0"
 
 local function is_windows()
   return package.config:sub(1, 1) == "\\"

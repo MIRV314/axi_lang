@@ -40,6 +40,12 @@
 
 Готовый автономный бинарник, `std/math` с `pow` и `random`, новые формы срезов, `pass`, единое обновление `axi --update` и синхронизированная документация RU/EN.
 
+## v1.0.0
+
+Официальный релиз AXI. Бинарник и грамматика языка заморожены: после 1.0 допускаются только исправления ошибок и развитие через внешние `kpm`-пакеты (без новых возможностей в ядре и std).
+
+Включает стабилизацию 0.9.5–0.9.8: низкоуровневые runtime-примитивы (TCP/proc/FS/bytes/time), CLI только с длинными ключами (`--help`, `--compile` и др.), исправления runtime (`list_dir/read_file/make_dir/remove_dir/rename_path/proc_run`), `IO_ERROR`/`ASYNC_ERROR` в `trigger`, уточнение контрактов в документации.
+
 ## v0.9.8
 
 Fix: `IO_ERROR` and `ASYNC_ERROR` are accepted as known `trigger` categories (runtime could raise them but compiler rejected them). Docs updated.
