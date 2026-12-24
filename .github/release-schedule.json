@@ -77,5 +77,11 @@
     "version": "1.0.0",
     "ref": "snap-v1.0.0",
     "manual": true
+  },
+  {
+    "date": "2026-12-24",
+    "version": "1.0.1",
+    "ref": "snap-v1.0.1",
+    "manual": true
   }
 ]

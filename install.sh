@@ -12,12 +12,17 @@ if ! command -v luajit >/dev/null 2>&1; then
   echo "install: нужен LuaJIT (команда luajit должна быть в PATH)" >&2
   exit 1
 fi
-for f in axi kpm; do
-  if [ ! -f "$src/dist/$f" ]; then
-    echo "install: нет $src/dist/$f — соберите дистрибутив: make dist" >&2
-    exit 1
+
+pick() {
+  if [ -f "$src/dist/$1" ]; then
+    printf '%s\n' "$src/dist/$1"
+  elif [ -f "$src/$1" ]; then
+    printf '%s\n' "$src/$1"
+  else
+    echo "install: нет $1 ни в корне, ни в dist/ — соберите дистрибутив: make dist" >&2
+    return 1
   fi
-done
+}
 
 # Старая ручная установка клала ядро в ~/.axi; теперь там только документы.
 if [ -f "$home/src/krt.lua" ]; then
@@ -27,13 +32,15 @@ if [ -f "$home/src/krt.lua" ]; then
 fi
 
 mkdir -p "$bin" "$home"
-cp "$src/dist/axi" "$bin/axi"
-chmod 755 "$bin/axi"
-cp "$src/dist/kpm" "$bin/kpm"
-chmod 755 "$bin/kpm"
+for f in axi kpm; do
+  cp "$(pick "$f")" "$bin/$f"
+  chmod 755 "$bin/$f"
+done
 for f in README.md LICENSE NOTICE VERSION CHANGELOG.md; do
   if [ -f "$src/dist/$f" ]; then
     cp "$src/dist/$f" "$home/$f"
+  elif [ -f "$src/$f" ]; then
+    cp "$src/$f" "$home/$f"
   fi
 done
 

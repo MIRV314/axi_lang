@@ -42,6 +42,11 @@ The `PI` constant in the core, a `kpm` hotfix, complete RU/EN documentation pair
 
 A standalone binary, `std/math` with `pow` and `random`, new slice forms, `pass`, a single `axi --update` path, and synchronized RU/EN documentation.
 
+## v1.0.1
+
+Installer fixes (language, compiler and grammar unchanged; the `1.0.0` freeze holds):
+`install-auto.sh` now installs ready binaries from GitHub Releases with `SHA256SUMS` verification instead of cloning sources and expecting `dist/`; `install.sh` works from a fresh clone without `make dist`. Release notes updated for `1.0.0`/`1.0.1`.
+
 ## v1.0.0
 
 Official AXI release. The language binary and grammar are frozen: after 1.0, only bug fixes and growth through external `kpm` packages are allowed (no new features in core or std).

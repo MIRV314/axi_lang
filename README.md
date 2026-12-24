@@ -1,6 +1,6 @@
 # AXI
 
-[![release v1.0.0](https://img.shields.io/badge/release-v1.0.0-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v1.0.0)
+[![release v1.0.1](https://img.shields.io/badge/release-v1.0.1-blue.svg)](https://github.com/MIRV314/axi_lang/releases/tag/v1.0.1)
 
 [English](README.en.md) · [Релизы](https://github.com/MIRV314/axi_lang/releases) · [Календарь релизов](docs/release-plan.md)
 
@@ -12,7 +12,7 @@ AXI — небольшой статически типизированный я�
 
 AXI — не Axis и не Axiom: это отдельное имя языка.
 
-Текущая версия — **1.0.0** (официальный релиз AXI). Бинарник и грамматика языка заморожены: после 1.0 — только исправления ошибок и развитие через внешние `kpm`-пакеты, без новых возможностей в ядре и std. История версий — в [CHANGELOG.md](CHANGELOG.md), календарь — в [docs/release-plan.md](docs/release-plan.md).
+Текущая версия — **1.0.1** (патч официального релиза `1.0.0`). Бинарник и грамматика языка заморожены: после 1.0 — только исправления ошибок и развитие через внешние `kpm`-пакеты, без новых возможностей в ядре и std. История версий — в [CHANGELOG.md](CHANGELOG.md), календарь — в [docs/release-plan.md](docs/release-plan.md).
 
 ## Установка
 
@@ -21,10 +21,10 @@ AXI — не Axis и не Axiom: это отдельное имя языка.
 ```sh
 curl -fsSL https://raw.githubusercontent.com/MIRV314/axi_lang/main/install-auto.sh | sh
 # или из клона: sh install.sh
-axi --version                     # axi 1.0.0
+axi --version                     # axi 1.0.1
 axi --update                      # обновить бинарник и kpm из GitHub Releases
 axi lint [path...]               # базовые правила стиля
-kpm --version                     # kpm 1.0.0
+kpm --version                     # kpm 1.0.1
 ```
 
 Готовый бинарник лежит в корне репозитория (`./axi`) и в
@@ -39,7 +39,7 @@ kpm --version                     # kpm 1.0.0
 происходит раз в сутки только в терминале; отключить её можно через
 `AXI_NO_UPDATE_CHECK=1`. `kpm update` убран: `kpm` больше не обновляется сам.
 
-Оба POSIX-установщика ставят `axi` и `kpm`. `kpm --version` показывает `1.0.0`.
+Оба POSIX-установщика ставят `axi` и `kpm`. `kpm --version` показывает `1.0.1`.
 
 ## Первая программа
 

@@ -1,6 +1,6 @@
 # AXI — шпаргалка
 
-Памятка по `1.0.0` (официальный релиз, freeze). Полные документы: [README](../README.md),
+Памятка по `1.0.1` (официальный релиз `1.0.0`, freeze). Полные документы: [README](../README.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Английская версия:
 [README.en](../README.en.md), [cheatsheet.en](cheatsheet.en.md).
@@ -11,7 +11,7 @@
 axi file.axi [args...]         # текущий компилятор, новая модель
 axi --compile file.axi         # исполняемый file.lua рядом с исходником
 axi --tokens file.axi
-axi --version                    # axi 1.0.0
+axi --version                    # axi 1.0.1
 axi --update                      # обновить бинарник и kpm из GitHub Releases
 axi lint [path...]               # базовые правила стиля (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/
@@ -19,7 +19,7 @@ kpm add ./local-package             # зарегистрировать паке�
 kpm list
 kpm run                             # main.axi через venv/bin/axi
 kpm del local-package
-kpm --version                       # kpm 1.0.0
+kpm --version                       # kpm 1.0.1
 ```
 
 Из клона используйте `./axi` в корне репозитория. Замороженный `axi` v0.1

@@ -1,6 +1,6 @@
 # AXI cheatsheet
 
-Reference for `1.0.0` (official release, frozen). Full docs: [English README](../README.en.md),
+Reference for `1.0.1` (official release `1.0.0`, frozen). Full docs: [English README](../README.en.md),
 [builtins](builtins.md), [decisions](decisions.md),
 [philosophy](philosophy.md). Russian version:
 [README](../README.md), [cheatsheet](cheatsheet.md).
@@ -11,7 +11,7 @@ Reference for `1.0.0` (official release, frozen). Full docs: [English README](..
 axi file.axi [args...]         # current compiler, new model
 axi --compile file.axi         # executable file.lua next to the source
 axi --tokens file.axi
-axi --version                    # axi 1.0.0
+axi --version                    # axi 1.0.1
 axi --update                      # update binary and kpm from GitHub Releases
 axi lint [path...]               # basic style rules (docs/style.md)
 kpm init venv                       # axi.json, axi.lock, venv/, packages/
@@ -19,7 +19,7 @@ kpm add ./local-package             # register in deps, copy into packages/
 kpm list
 kpm run                             # run main.axi through the venv
 kpm del local-package
-kpm --version                       # kpm 1.0.0
+kpm --version                       # kpm 1.0.1
 ```
 
 From a clone use `./axi` in the repo root. The frozen `axi` v0.1 lives in
